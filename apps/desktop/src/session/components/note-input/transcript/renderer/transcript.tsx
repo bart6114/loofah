@@ -2,14 +2,9 @@ import { memo, useCallback, useMemo } from "react";
 
 import { cn } from "@hypr/utils";
 
-import { useSearch } from "../../search/context";
 import { TranscriptLoadingState, TranscriptLoadError } from "../loading";
 import { useRenderedTranscriptData, useTranscriptOffset } from "./data-hooks";
-import {
-  EMPTY_TRANSCRIPT_SEARCH,
-  SegmentRenderer,
-  type TranscriptSearchRenderState,
-} from "./segment";
+import { SegmentRenderer } from "./segment";
 import {
   createSegmentKey,
   segmentsShallowEqual,
@@ -134,7 +129,6 @@ const SegmentsList = memo(
       () => buildChannelAssignmentStates(transcript),
       [transcript],
     );
-    const search = useSearch();
     const speakerLabelManager = useMemo(() => {
       return labelContext
         ? SpeakerLabelManager.fromSegments(
@@ -144,26 +138,6 @@ const SegmentsList = memo(
           )
         : new SpeakerLabelManager();
     }, [labelContext, maxSpeakerNumber, segments]);
-    const transcriptSearch = useMemo<TranscriptSearchRenderState>(() => {
-      const query = search?.query.trim() ?? "";
-      if (!search?.isVisible || !query) {
-        return EMPTY_TRANSCRIPT_SEARCH;
-      }
-
-      return {
-        query,
-        activeMatchId: search.activeMatchId,
-        caseSensitive: search.caseSensitive,
-        wholeWord: search.wholeWord,
-      };
-    }, [
-      search?.activeMatchId,
-      search?.caseSensitive,
-      search?.isVisible,
-      search?.query,
-      search?.wholeWord,
-    ]);
-
     const seekAndPlay = useCallback(
       (word: SegmentWord) => {
         if (audioExists && isTranscriptWordSeekable(word)) {
@@ -202,7 +176,6 @@ const SegmentsList = memo(
               currentMs={currentMs}
               seekAndPlay={seekAndPlay}
               audioExists={audioExists}
-              search={transcriptSearch}
             />
           </div>
         ))}

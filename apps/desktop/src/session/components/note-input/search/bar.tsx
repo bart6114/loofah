@@ -58,6 +58,7 @@ function ToggleButton({
 }
 
 function IconButton({
+  label,
   onClick,
   disabled,
   tooltip,
@@ -65,12 +66,14 @@ function IconButton({
 }: {
   onClick: () => void;
   disabled?: boolean;
+  label?: string;
   tooltip: React.ReactNode;
   children: React.ReactNode;
 }) {
   const btn = (
     <button
       onClick={onClick}
+      aria-label={label}
       disabled={disabled}
       className={cn([
         "rounded-sm p-0.5 transition-none",
@@ -102,21 +105,21 @@ export function SearchBar({
 }) {
   const { t } = useLingui();
   const search = useSearch();
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = search?.inputRef;
   const replaceInputRef = useRef<HTMLInputElement>(null);
 
   useMountEffect(() => {
-    searchInputRef.current?.focus();
+    searchInputRef?.current?.focus();
 
-    const editor = editorRef.current;
+    const editor = search?.transcript ? null : editorRef.current;
     return () => editor?.commands.setSearch("", false);
   });
 
   useEffect(() => {
-    if (search?.showReplace) {
+    if (search?.showReplace && !search.transcript) {
       replaceInputRef.current?.focus();
     }
-  }, [search?.showReplace]);
+  }, [search?.showReplace, search?.transcript]);
 
   if (!search) {
     return null;
@@ -137,7 +140,7 @@ export function SearchBar({
     setReplaceQuery,
   } = search;
 
-  const commands = editorRef.current?.commands;
+  const commands = search.transcript ? undefined : editorRef.current?.commands;
 
   const setQuery = (q: string) => {
     search.setQuery(q);
@@ -150,7 +153,7 @@ export function SearchBar({
   };
 
   const close = () => {
-    search.close();
+    search.dismiss();
     commands?.setSearch("", false);
   };
 
@@ -201,7 +204,13 @@ export function SearchBar({
   };
 
   const displayCount =
-    totalMatches > 0 ? `${currentMatchIndex + 1}/${totalMatches}` : "0/0";
+    search.transcript && totalMatches === 0
+      ? query.trim()
+        ? "No matches"
+        : ""
+      : totalMatches > 0
+        ? `${currentMatchIndex + 1}/${totalMatches}`
+        : "0/0";
 
   return (
     <div className="flex flex-col gap-1">
@@ -212,6 +221,7 @@ export function SearchBar({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleSearchKeyDown}
+          aria-label={search.transcript ? "Find in transcript" : t`Search...`}
           placeholder={t`Search...`}
           className="placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent text-xs focus:outline-hidden"
         />
@@ -230,28 +240,34 @@ export function SearchBar({
           >
             <WholeWordIcon className="size-3.5" />
           </ToggleButton>
-          <ToggleButton
-            active={showReplace}
-            onClick={toggleReplace}
-            tooltip={
-              <>
-                <span>
-                  <Trans>Replace</Trans>
-                </span>
-                <Kbd className="animate-kbd-press">
-                  {platform() === "windows" ? "Ctrl H" : "⌘ H"}
-                </Kbd>
-              </>
-            }
-          >
-            <ReplaceIcon className="size-3.5" />
-          </ToggleButton>
+          {!search.transcript && (
+            <ToggleButton
+              active={showReplace}
+              onClick={toggleReplace}
+              tooltip={
+                <>
+                  <span>
+                    <Trans>Replace</Trans>
+                  </span>
+                  <Kbd className="animate-kbd-press">
+                    {platform() === "windows" ? "Ctrl H" : "⌘ H"}
+                  </Kbd>
+                </>
+              }
+            >
+              <ReplaceIcon className="size-3.5" />
+            </ToggleButton>
+          )}
         </div>
-        <span className="text-muted-foreground text-[10px] whitespace-nowrap tabular-nums">
+        <span
+          role="status"
+          className="text-muted-foreground text-[10px] whitespace-nowrap tabular-nums"
+        >
           {displayCount}
         </span>
         <div className="flex items-center">
           <IconButton
+            label={t`Previous match`}
             onClick={onPrev}
             disabled={totalMatches === 0}
             tooltip={
@@ -266,6 +282,7 @@ export function SearchBar({
             <ChevronUpIcon className="size-3.5" />
           </IconButton>
           <IconButton
+            label={t`Next match`}
             onClick={onNext}
             disabled={totalMatches === 0}
             tooltip={
@@ -281,6 +298,7 @@ export function SearchBar({
           </IconButton>
         </div>
         <IconButton
+          label={t`Close`}
           onClick={close}
           tooltip={
             <>
@@ -295,7 +313,7 @@ export function SearchBar({
         </IconButton>
       </div>
 
-      {showReplace && (
+      {!search.transcript && showReplace && (
         <div className="bg-muted flex h-7 items-center gap-1.5 rounded-lg px-2">
           <input
             ref={replaceInputRef}

@@ -1,60 +1,68 @@
 import { describe, expect, it } from "vitest";
 
-import { getTranscriptMatches, type SearchOptions } from "./matching";
+import { findTranscriptMatches, indexTranscript } from "./transcript-matches";
 
-const defaultOptions: SearchOptions = {
-  caseSensitive: false,
-  wholeWord: false,
-};
+function transcript(...segments: string[][]) {
+  const container = document.createElement("div");
+  for (const words of segments) {
+    const section = document.createElement("section");
+    section.textContent = "Speaker";
+    container.append(section);
+    for (const text of words) {
+      const span = document.createElement("span");
+      span.dataset.transcriptWord = "";
+      span.textContent = text;
+      section.append(span);
+    }
+  }
+  return indexTranscript(container);
+}
 
-describe("getTranscriptMatches", () => {
-  it("returns transcript word spans in match order", () => {
-    const spans = [
-      createSpan("word-1", "Hello"),
-      createSpan("word-2", "world"),
-      createSpan("word-3", "hello"),
-    ];
+const options = { caseSensitive: false, wholeWord: false };
 
+describe("transcript occurrences", () => {
+  it("maps a phrase crossing speakers to the exact word ranges, including words without IDs", () => {
+    const index = transcript(["Blue", "blue"], ["sky", "sky"]);
     expect(
-      getTranscriptMatches(spans, "hello", defaultOptions).map(
-        (match) => match.id,
+      findTranscriptMatches(index, "blue sky", options).map((match) =>
+        match.map(String),
       ),
-    ).toEqual(["word-1", "word-3"]);
+    ).toEqual([["blue", "sky"]]);
+    expect(findTranscriptMatches(index, "blue speaker", options)).toEqual([]);
   });
 
-  it("maps phrase matches to the first matching word", () => {
-    const spans = [
-      createSpan("word-1", "plan"),
-      createSpan("word-2", "the"),
-      createSpan("word-3", "launch"),
-    ];
-
+  it("distinguishes occurrences inside one word", () => {
+    const matches = findTranscriptMatches(
+      transcript(["banana"]),
+      "an",
+      options,
+    );
     expect(
-      getTranscriptMatches(spans, "the launch", defaultOptions).map(
-        (match) => match.id,
-      ),
-    ).toEqual(["word-2"]);
+      matches.map(([range]) => [
+        String(range),
+        range.startOffset,
+        range.endOffset,
+      ]),
+    ).toEqual([
+      ["an", 1, 3],
+      ["an", 3, 5],
+    ]);
   });
 
-  it("keeps whole-word matching behavior", () => {
-    const spans = [
-      createSpan("word-1", "sync"),
-      createSpan("word-2", "async"),
-      createSpan("word-3", "syncing"),
-    ];
-
+  it("respects case, whole words, literal punctuation and empty queries", () => {
+    const index = transcript(["[SYNC]", "async", "sync"]);
     expect(
-      getTranscriptMatches(spans, "sync", {
-        ...defaultOptions,
-        wholeWord: true,
-      }).map((match) => match.id),
-    ).toEqual(["word-1"]);
+      findTranscriptMatches(index, "sync", { ...options, wholeWord: true }).map(
+        (m) => String(m[0]),
+      ),
+    ).toEqual(["SYNC", "sync"]);
+    expect(findTranscriptMatches(index, "[sync]", options)).toHaveLength(1);
+    expect(
+      findTranscriptMatches(index, "[sync]", {
+        ...options,
+        caseSensitive: true,
+      }),
+    ).toHaveLength(0);
+    expect(findTranscriptMatches(index, "  ", options)).toHaveLength(0);
   });
 });
-
-function createSpan(id: string, text: string) {
-  const span = document.createElement("span");
-  span.dataset.wordId = id;
-  span.textContent = text;
-  return span;
-}

@@ -2,15 +2,18 @@ vi.mock("./enhanced/empty-summary", () => ({
   EmptySummary: () => <div>Empty summary</div>,
 }));
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Command } from "cmdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TooltipProvider } from "@hypr/ui/components/ui/tooltip";
+
 import { NoteInput } from ".";
+import { SearchProvider } from "./search/context";
 
 import type { EditorView } from "~/store/zustand/tabs/schema";
 
 const hoisted = vi.hoisted(() => ({
   editorTabs: [{ type: "raw" }, { type: "transcript" }] as EditorView[],
-  hotkeys: [] as Array<{ keys: string; callback: () => void }>,
   enhancedHasProseMirror: true,
   enhancedEditorProps: [] as Record<string, unknown>[],
   focusAtTrailingEmptyLine: vi.fn(),
@@ -103,16 +106,21 @@ vi.mock("./raw", async () => {
   };
 });
 
-vi.mock("./search/bar", () => ({
-  SearchBar: () => <div data-testid="search-bar" />,
-}));
-
-vi.mock("./search/context", () => ({
-  useSearch: () => null,
-}));
+vi.mock("./attachments", () => ({ Attachments: () => <div>Attachments</div> }));
 
 vi.mock("./transcript", () => ({
-  Transcript: () => <div data-testid="transcript" />,
+  Transcript: () => (
+    <div data-testid="transcript">
+      <section>
+        <span data-transcript-word>blue</span>
+      </section>
+      <section>
+        <span data-transcript-word>sky</span>
+        <span data-transcript-word>blue</span>
+        <span data-transcript-word>sky</span>
+      </section>
+    </div>
+  ),
 }));
 
 vi.mock("~/session/components/session-date", () => ({
@@ -175,12 +183,6 @@ vi.mock("~/stt/queries", () => ({
   },
 }));
 
-vi.mock("react-hotkeys-hook", () => ({
-  useHotkeys: (keys: string, callback: () => void) => {
-    hoisted.hotkeys.push({ keys, callback });
-  },
-}));
-
 function formatEditorView(view: EditorView) {
   return view.type === "enhanced" ? `enhanced:${view.id}` : view.type;
 }
@@ -216,22 +218,26 @@ function renderNoteInput({
   return {
     handleTabChange,
     ...render(
-      <NoteInput
-        tab={{
-          active: true,
-          id: "session-1",
-          pinned: false,
-          slotId: "slot-1",
-          state: { autoStart: null, view: currentTab },
-          type: "sessions",
-        }}
-        rawMd="stored memo"
-        sessionTitle={sessionTitle}
-        editorTabs={hoisted.editorTabs}
-        currentTab={currentTab}
-        handleTabChange={handleTabChange}
-        topAudioPlayer={topAudioPlayer}
-      />,
+      <TooltipProvider>
+        <SearchProvider view={currentTab.type}>
+          <NoteInput
+            tab={{
+              active: true,
+              id: "session-1",
+              pinned: false,
+              slotId: "slot-1",
+              state: { autoStart: null, view: currentTab },
+              type: "sessions",
+            }}
+            rawMd="stored memo"
+            sessionTitle={sessionTitle}
+            editorTabs={hoisted.editorTabs}
+            currentTab={currentTab}
+            handleTabChange={handleTabChange}
+            topAudioPlayer={topAudioPlayer}
+          />
+        </SearchProvider>
+      </TooltipProvider>,
     ),
   };
 }
@@ -243,7 +249,6 @@ describe("NoteInput tab selection", () => {
 
   beforeEach(() => {
     hoisted.editorTabs = [{ type: "raw" }, { type: "transcript" }];
-    hoisted.hotkeys = [];
     hoisted.enhancedHasProseMirror = true;
     hoisted.enhancedEditorProps = [];
     hoisted.focusAtTrailingEmptyLine.mockClear();
@@ -277,9 +282,12 @@ describe("NoteInput tab selection", () => {
     ];
     const { handleTabChange } = renderNoteInput();
 
-    hoisted.hotkeys
-      .find((hotkey) => hotkey.keys === "mod+alt+right")
-      ?.callback();
+    fireEvent.keyDown(document, {
+      key: "ArrowRight",
+      code: "ArrowRight",
+      metaKey: true,
+      altKey: true,
+    });
 
     expect(handleTabChange).toHaveBeenCalledWith({ type: "transcript" });
     expect(hoisted.onBeforeTabChange).toHaveBeenCalledOnce();
@@ -293,9 +301,12 @@ describe("NoteInput tab selection", () => {
     ];
     const { handleTabChange } = renderNoteInput();
 
-    hoisted.hotkeys
-      .find((hotkey) => hotkey.keys === "mod+alt+left")
-      ?.callback();
+    fireEvent.keyDown(document, {
+      key: "ArrowLeft",
+      code: "ArrowLeft",
+      metaKey: true,
+      altKey: true,
+    });
 
     expect(handleTabChange).toHaveBeenCalledWith({
       type: "enhanced",
@@ -498,5 +509,126 @@ describe("summary editing during capture", () => {
     expect(
       hoisted.rawEditorProps[hoisted.rawEditorProps.length - 1]?.readOnly,
     ).not.toBe(true);
+  });
+});
+
+describe("session Find", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each(["metaKey", "ctrlKey"])(
+    "opens and refocuses transcript Find with %s+F",
+    (modifier) => {
+      renderNoteInput({ currentTab: { type: "transcript" } });
+      const shortcut = () =>
+        fireEvent.keyDown(document, {
+          key: "f",
+          code: "KeyF",
+          [modifier]: true,
+        });
+      shortcut();
+      const input = screen.getByRole("textbox", { name: "Find in transcript" });
+      expect(document.activeElement).toBe(input);
+      screen.getByTestId("title-input").focus();
+      shortcut();
+      expect(document.activeElement).toBe(input);
+      fireEvent.keyDown(input, { key: "Escape", code: "Escape" });
+      expect(
+        screen.queryByRole("textbox", { name: "Find in transcript" }),
+      ).toBeNull();
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Find in transcript" }),
+      );
+    },
+  );
+
+  it("highlights and navigates exact phrases across segments in the open transcript", async () => {
+    const registry = new Map<string, Set<Range>>();
+    vi.stubGlobal("Highlight", Set);
+    vi.stubGlobal("CSS", { ...globalThis.CSS, highlights: registry });
+    const scroll = vi.fn();
+    const previous = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      renderNoteInput({ currentTab: { type: "transcript" } });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Find in transcript" }),
+      );
+      const input = screen.getByRole("textbox", { name: "Find in transcript" });
+      fireEvent.change(input, { target: { value: "blue sky" } });
+      expect(screen.getByRole("status").textContent).toBe("1/2");
+      expect([...registry.get("transcript-matches")!].map(String)).toEqual([
+        "blue",
+        "sky",
+        "blue",
+        "sky",
+      ]);
+      const first = [...registry.get("transcript-active")!][0].startContainer;
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(screen.getByRole("status").textContent).toBe("2/2");
+      expect(
+        [...registry.get("transcript-active")!][0].startContainer,
+      ).not.toBe(first);
+      fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+      expect(screen.getByRole("status").textContent).toBe("1/2");
+      fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+      expect(screen.getByRole("status").textContent).toBe("2/2");
+      expect(scroll).toHaveBeenCalled();
+      fireEvent.change(input, { target: { value: "missing" } });
+      expect(screen.getByRole("status").textContent).toBe("No matches");
+      expect(registry.size).toBe(0);
+      expect(
+        screen
+          .getByRole("button", { name: "Previous match" })
+          .hasAttribute("disabled"),
+      ).toBe(true);
+      fireEvent.keyDown(input, { key: "h", code: "KeyH", ctrlKey: true });
+      expect(screen.queryByPlaceholderText("Replace with...")).toBeNull();
+      const next = document.createElement("span");
+      next.dataset.transcriptWord = "";
+      next.textContent = "missing";
+      screen.getByTestId("transcript").append(next);
+      await screen.findByText("1/1");
+    } finally {
+      HTMLElement.prototype.scrollIntoView = previous;
+    }
+  });
+
+  it("keeps Find and Replace available in the note editor", () => {
+    renderNoteInput({ currentTab: { type: "raw" } });
+    fireEvent.keyDown(document, { key: "h", code: "KeyH", ctrlKey: true });
+    expect(screen.getByPlaceholderText("Replace with...")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Find in transcript" }),
+    ).toBeNull();
+  });
+
+  it("keeps keyboard focus in the app-wide note search", () => {
+    renderNoteInput({ currentTab: { type: "transcript" } });
+    render(
+      <Command>
+        <Command.Input aria-label="Find a note" />
+      </Command>,
+    );
+    const input = screen.getByRole("combobox");
+    input.focus();
+    expect(
+      fireEvent.keyDown(input, { key: "f", code: "KeyF", metaKey: true }),
+    ).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(
+      screen.queryByRole("textbox", { name: "Find in transcript" }),
+    ).toBeNull();
+  });
+
+  it("leaves Find unhandled on attachments", () => {
+    renderNoteInput({ currentTab: { type: "attachments" } });
+    expect(
+      fireEvent.keyDown(document, { key: "f", code: "KeyF", ctrlKey: true }),
+    ).toBe(true);
+    expect(screen.queryByPlaceholderText("Search...")).toBeNull();
   });
 });

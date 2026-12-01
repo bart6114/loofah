@@ -3,8 +3,6 @@ import { type CSSProperties, useMemo } from "react";
 
 import type { SegmentKey, SegmentWord } from "~/stt/live-segment";
 
-export type HighlightSegment = { text: string; isMatch: boolean };
-
 export type SentenceLine = {
   words: SegmentWord[];
   startMs: number;

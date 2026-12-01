@@ -1,28 +1,14 @@
 import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  EMPTY_TRANSCRIPT_SEARCH,
-  SegmentRenderer,
-  type TranscriptSearchRenderState,
-} from "./segment";
+import { SegmentRenderer } from "./segment";
 
 import type { Segment, SegmentWord } from "~/stt/live-segment";
 
 const mocks = vi.hoisted(() => ({
-  wordSpan: vi.fn(
-    ({
-      displayText,
-      isActiveMatch,
-    }: {
-      displayText: string;
-      isActiveMatch?: boolean;
-    }) => (
-      <span data-active-match={isActiveMatch ? "true" : undefined}>
-        {displayText}
-      </span>
-    ),
-  ),
+  wordSpan: vi.fn(({ displayText }: { displayText: string }) => (
+    <span>{displayText}</span>
+  )),
 }));
 
 vi.mock("./segment-header", () => ({
@@ -49,7 +35,6 @@ describe("SegmentRenderer", () => {
         currentMs={0}
         seekAndPlay={seekAndPlay}
         audioExists
-        search={EMPTY_TRANSCRIPT_SEARCH}
       />,
     );
 
@@ -67,7 +52,6 @@ describe("SegmentRenderer", () => {
         currentMs={500}
         seekAndPlay={seekAndPlay}
         audioExists
-        search={EMPTY_TRANSCRIPT_SEARCH}
       />,
     );
 
@@ -81,7 +65,6 @@ describe("SegmentRenderer", () => {
         currentMs={700}
         seekAndPlay={seekAndPlay}
         audioExists
-        search={EMPTY_TRANSCRIPT_SEARCH}
       />,
     );
 
@@ -99,7 +82,6 @@ describe("SegmentRenderer", () => {
         currentMs={500}
         seekAndPlay={seekAndPlay}
         audioExists
-        search={EMPTY_TRANSCRIPT_SEARCH}
       />,
     );
 
@@ -113,87 +95,12 @@ describe("SegmentRenderer", () => {
         currentMs={1500}
         seekAndPlay={seekAndPlay}
         audioExists
-        search={EMPTY_TRANSCRIPT_SEARCH}
-      />,
-    );
-
-    expect(mocks.wordSpan).toHaveBeenCalledTimes(8);
-  });
-
-  it("skips active-match navigation outside the segment", () => {
-    const segment = createSegment();
-    const seekAndPlay = vi.fn();
-    const search = createSearch("outside-1");
-    const view = render(
-      <SegmentRenderer
-        segment={segment}
-        offsetMs={0}
-        transcriptId="transcript-1"
-        currentMs={0}
-        seekAndPlay={seekAndPlay}
-        audioExists
-        search={search}
-      />,
-    );
-
-    expect(mocks.wordSpan).toHaveBeenCalledTimes(4);
-
-    view.rerender(
-      <SegmentRenderer
-        segment={segment}
-        offsetMs={0}
-        transcriptId="transcript-1"
-        currentMs={0}
-        seekAndPlay={seekAndPlay}
-        audioExists
-        search={createSearch("outside-2")}
-      />,
-    );
-
-    expect(mocks.wordSpan).toHaveBeenCalledTimes(4);
-  });
-
-  it("rerenders active-match navigation inside the segment", () => {
-    const segment = createSegment();
-    const seekAndPlay = vi.fn();
-    const view = render(
-      <SegmentRenderer
-        segment={segment}
-        offsetMs={0}
-        transcriptId="transcript-1"
-        currentMs={0}
-        seekAndPlay={seekAndPlay}
-        audioExists
-        search={createSearch("outside")}
-      />,
-    );
-
-    expect(mocks.wordSpan).toHaveBeenCalledTimes(4);
-
-    view.rerender(
-      <SegmentRenderer
-        segment={segment}
-        offsetMs={0}
-        transcriptId="transcript-1"
-        currentMs={0}
-        seekAndPlay={seekAndPlay}
-        audioExists
-        search={createSearch("word-3")}
       />,
     );
 
     expect(mocks.wordSpan).toHaveBeenCalledTimes(8);
   });
 });
-
-function createSearch(activeMatchId: string): TranscriptSearchRenderState {
-  return {
-    query: "line",
-    activeMatchId,
-    caseSensitive: false,
-    wholeWord: false,
-  };
-}
 
 function createSegment(): Segment {
   return {

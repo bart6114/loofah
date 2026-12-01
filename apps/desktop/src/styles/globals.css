@@ -39,6 +39,16 @@
   --sidebar-chrome-center-y: 20.375px;
 }
 
+::highlight(transcript-matches) {
+  background-color: hsl(var(--brand) / 0.28);
+}
+
+::highlight(transcript-active) {
+  color: hsl(var(--brand-foreground));
+  background-color: hsl(var(--brand));
+  text-decoration: underline;
+}
+
 .undo-delete-toast-gauge {
   animation: undo-delete-toast-gauge var(--undo-delete-duration) linear
     forwards;

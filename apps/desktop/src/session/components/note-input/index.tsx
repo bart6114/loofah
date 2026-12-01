@@ -1,4 +1,6 @@
 import { Trans } from "@lingui/react/macro";
+import { platform } from "@tauri-apps/plugin-os";
+import { SearchIcon } from "lucide-react";
 import {
   forwardRef,
   type MouseEventHandler,
@@ -297,7 +299,7 @@ const NoteInputContent = forwardRef<
 
     useEffect(() => {
       search?.close();
-    }, [currentTab]);
+    }, [renderedCurrentTabKey]);
 
     const handleContainerMouseDown: MouseEventHandler<HTMLDivElement> = (
       event,
@@ -407,11 +409,12 @@ const NoteInputContent = forwardRef<
           </div>
         )}
 
-        {showSearchBar && isEditorTab && (
-          <div className="px-3 pt-1">
-            <SearchBar editorRef={internalEditorRef} />
-          </div>
-        )}
+        {showSearchBar &&
+          (isEditorTab || renderedCurrentTab.type === "transcript") && (
+            <div className="px-3 pt-1">
+              <SearchBar editorRef={internalEditorRef} />
+            </div>
+          )}
 
         {topAudioPlayer && <div className="px-3 pt-1.5">{topAudioPlayer}</div>}
 
@@ -433,6 +436,7 @@ const NoteInputContent = forwardRef<
             ])}
           >
             <div
+              ref={isEditorTab ? search?.scopeRef : undefined}
               className={cn([
                 "mx-auto h-full",
                 renderedCurrentTab.type === "attachments"
@@ -506,8 +510,23 @@ const NoteInputContent = forwardRef<
               {renderedCurrentTab.type === "transcript" && (
                 <div className="flex h-full min-h-0 flex-col">
                   <div data-session-transcript-title className="mb-4 shrink-0">
-                    <div className="mb-0.5">
+                    <div className="mb-0.5 flex items-center justify-between gap-2">
                       <SessionDate sessionId={sessionId} />
+                      <button
+                        type="button"
+                        ref={search?.findButtonRef}
+                        onClick={search?.open}
+                        aria-label="Find in transcript"
+                        title={
+                          platform() === "windows"
+                            ? "Find in transcript (Ctrl+F)"
+                            : "Find in transcript (⌘F)"
+                        }
+                        className="text-muted-foreground hover:bg-accent hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs"
+                      >
+                        <SearchIcon className="size-3.5" aria-hidden="true" />{" "}
+                        Find
+                      </button>
                     </div>
                     <TitleInput tab={tab} />
                     <SessionPeople sessionId={sessionId} className="mt-2" />
@@ -517,7 +536,7 @@ const NoteInputContent = forwardRef<
                     />
                     <SessionTags sessionId={sessionId} className="mt-2" />
                   </div>
-                  <div className="min-h-0 flex-1">
+                  <div ref={search?.scopeRef} className="min-h-0 flex-1">
                     <Transcript sessionId={sessionId} scrollRef={scrollRef} />
                   </div>
                 </div>

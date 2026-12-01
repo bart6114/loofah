@@ -81,16 +81,14 @@ export function TabContentNote({
       {tab.state.autoStart && !standaloneWindow ? (
         <AutoStartListening tab={tab} />
       ) : null}
-      <SearchProvider>
-        <AudioPlayer.Provider sessionId={tab.id} url={audioUrl ?? ""}>
-          <TabContentNoteInner
-            tab={tab}
-            standaloneWindow={standaloneWindow}
-            audioUrlReady={Boolean(audioUrl)}
-            audioExists={audioExists}
-          />
-        </AudioPlayer.Provider>
-      </SearchProvider>
+      <AudioPlayer.Provider sessionId={tab.id} url={audioUrl ?? ""}>
+        <TabContentNoteInner
+          tab={tab}
+          standaloneWindow={standaloneWindow}
+          audioUrlReady={Boolean(audioUrl)}
+          audioExists={audioExists}
+        />
+      </AudioPlayer.Provider>
     </>
   );
 }
@@ -261,17 +259,19 @@ function TabContentNoteInner({
         }
       >
         {session && rawMd !== null ? (
-          <NoteInput
-            ref={noteInputRef}
-            tab={tab}
-            rawMd={rawMd}
-            sessionTitle={session.title}
-            editorTabs={editorTabs}
-            currentTab={currentView}
-            handleTabChange={handleTabChange}
-            sessionMode={sessionMode}
-            hideHeader
-          />
+          <SearchProvider key={sessionId} view={currentView.type}>
+            <NoteInput
+              ref={noteInputRef}
+              tab={tab}
+              rawMd={rawMd}
+              sessionTitle={session.title}
+              editorTabs={editorTabs}
+              currentTab={currentView}
+              handleTabChange={handleTabChange}
+              sessionMode={sessionMode}
+              hideHeader
+            />
+          </SearchProvider>
         ) : (
           <SessionContentLoading />
         )}

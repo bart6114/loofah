@@ -2,285 +2,256 @@ import {
   createContext,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useMemo,
-  useReducer,
   useRef,
+  useState,
+  type RefObject,
 } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 
-import {
-  findSearchContainer,
-  getMatchingElements,
-  type MatchResult,
-  type SearchOptions,
-} from "./matching";
+import { getEditorMatches, prepareQuery, type SearchOptions } from "./matching";
+import { findTranscriptMatches, indexTranscript } from "./transcript-matches";
 
-interface SearchContextValue {
-  query: string;
-  isVisible: boolean;
-  currentMatchIndex: number;
-  totalMatches: number;
-  activeMatchId: string | null;
-  caseSensitive: boolean;
-  wholeWord: boolean;
-  showReplace: boolean;
-  replaceQuery: string;
-  onNext: () => void;
-  onPrev: () => void;
-  close: () => void;
-  setQuery: (query: string) => void;
-  toggleCaseSensitive: () => void;
-  toggleWholeWord: () => void;
-  toggleReplace: () => void;
-  setReplaceQuery: (query: string) => void;
+import type { EditorView } from "~/store/zustand/tabs/schema";
+
+const hotkeys = {
+  enableOnFormTags: true,
+  enableOnContentEditable: true,
+  preventDefault: true,
+  ignoreEventWhen: (event: KeyboardEvent) =>
+    event.target instanceof Element &&
+    Boolean(
+      event.target.closest(
+        '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [cmdk-root]',
+      ),
+    ),
+};
+
+function useSessionSearch(view: EditorView["type"]) {
+  const transcript = view === "transcript";
+  const editor = view === "raw" || view === "enhanced";
+  const scopeRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const findButtonRef = useRef<HTMLButtonElement>(null);
+  const [isVisible, setVisible] = useState(false);
+  const [query, updateQuery] = useState("");
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [showReplace, setShowReplace] = useState(false);
+  const [replaceQuery, setReplaceQuery] = useState("");
+  const [selected, setSelected] = useState(0);
+  const options = useMemo(
+    () => ({ caseSensitive, wholeWord }),
+    [caseSensitive, wholeWord],
+  );
+
+  const close = useCallback(() => {
+    setVisible(false);
+    updateQuery("");
+    setCaseSensitive(false);
+    setWholeWord(false);
+    setShowReplace(false);
+    setReplaceQuery("");
+    setSelected(0);
+  }, []);
+  const open = () => {
+    setVisible(true);
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  };
+  const dismiss = () => {
+    close();
+    findButtonRef.current?.focus();
+  };
+  useHotkeys(
+    "mod+f",
+    () => {
+      if (editor && isVisible) close();
+      else open();
+    },
+    { ...hotkeys, enabled: transcript || editor },
+    [editor, isVisible],
+  );
+  useHotkeys(
+    "mod+h",
+    () => {
+      setVisible(true);
+      setShowReplace((value) => !value);
+    },
+    { ...hotkeys, enabled: editor },
+    [],
+  );
+  useHotkeys("esc", dismiss, { ...hotkeys, enabled: isVisible }, [close]);
+
+  const deferredQuery = useDeferredValue(query);
+  const transcriptMatches = useTranscriptMatches(
+    scopeRef,
+    transcript && isVisible,
+    deferredQuery,
+    options,
+  );
+  const [editorMatches, setEditorMatches] = useState<HTMLElement[]>([]);
+  useEffect(() => {
+    if (!editor) return;
+    const prose = scopeRef.current?.querySelector<HTMLElement>(".ProseMirror");
+    const prepared = prepareQuery(query, caseSensitive);
+    setEditorMatches(
+      prose && prepared ? getEditorMatches(prose, prepared, options) : [],
+    );
+  }, [editor, query, caseSensitive, options]);
+
+  const totalMatches = transcript
+    ? transcriptMatches.length
+    : editorMatches.length;
+  const currentMatchIndex = Math.max(0, Math.min(selected, totalMatches - 1));
+  const activeRanges = transcriptMatches[currentMatchIndex];
+  const editorMatch = editorMatches[currentMatchIndex];
+  useEffect(() => {
+    if (!transcript && editorMatch)
+      editorMatch.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [transcript, editorMatch, currentMatchIndex]);
+
+  useEffect(() => {
+    if (!activeRanges) return;
+    const active = new Highlight();
+    active.priority = 1;
+    for (const range of activeRanges) active.add(range.cloneRange());
+    CSS.highlights.set("transcript-active", active);
+
+    return () => {
+      CSS.highlights.delete("transcript-active");
+    };
+  }, [activeRanges]);
+
+  const firstRange = activeRanges?.[0];
+  const anchor = firstRange?.startContainer;
+  const offset = firstRange?.startOffset;
+  useEffect(() => {
+    const word = anchor?.parentElement;
+    if (!anchor || !word) return;
+    word.scrollIntoView({ block: "center" });
+    // An imported subtitle cue can occupy a single word span several screens tall.
+    const viewport = word.closest<HTMLElement>("[data-transcript-container]");
+    if (
+      viewport &&
+      word.getBoundingClientRect().height > viewport.clientHeight &&
+      offset !== undefined
+    ) {
+      const cursor = new Range();
+      cursor.setStart(anchor, offset);
+      cursor.collapse(true);
+      viewport.scrollTop +=
+        cursor.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top -
+        viewport.clientHeight / 2;
+    }
+  }, [anchor, offset]);
+
+  const navigate = (direction: number) => {
+    if (totalMatches)
+      setSelected(
+        (index) =>
+          (Math.min(index, totalMatches - 1) + direction + totalMatches) %
+          totalMatches,
+      );
+  };
+  return {
+    scopeRef,
+    inputRef,
+    findButtonRef,
+    transcript,
+    query,
+    isVisible,
+    currentMatchIndex,
+    totalMatches,
+    caseSensitive,
+    wholeWord,
+    showReplace,
+    replaceQuery,
+    open,
+    close,
+    dismiss,
+    onNext: () => navigate(1),
+    onPrev: () => navigate(-1),
+    setQuery: (value: string) => {
+      updateQuery(value);
+      setSelected(0);
+    },
+    toggleCaseSensitive: () => {
+      setCaseSensitive((value) => !value);
+      setSelected(0);
+    },
+    toggleWholeWord: () => {
+      setWholeWord((value) => !value);
+      setSelected(0);
+    },
+    toggleReplace: () => setShowReplace((value) => !value),
+    setReplaceQuery,
+  };
 }
 
-const SearchContext = createContext<SearchContextValue | null>(null);
+function useTranscriptMatches(
+  scope: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+  query: string,
+  options: SearchOptions,
+) {
+  const [index, setIndex] = useState<ReturnType<typeof indexTranscript> | null>(
+    null,
+  );
+  useEffect(() => {
+    const container = scope.current;
+    if (!enabled || !container) return;
+    const rebuild = () => setIndex(indexTranscript(container));
+    rebuild();
+    const observer = new MutationObserver(rebuild);
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    return () => {
+      observer.disconnect();
+      setIndex(null);
+    };
+  }, [enabled, scope]);
+  const matches = useMemo(
+    () =>
+      enabled && index ? findTranscriptMatches(index, query, options) : [],
+    [enabled, index, query, options],
+  );
+  useEffect(() => {
+    if (!matches.length) return;
+    const highlight = new Highlight();
+    for (const match of matches)
+      for (const range of match) highlight.add(range);
+    CSS.highlights.set("transcript-matches", highlight);
+    return () => {
+      CSS.highlights.delete("transcript-matches");
+    };
+  }, [matches]);
+  return matches;
+}
+
+const SearchContext = createContext<ReturnType<typeof useSessionSearch> | null>(
+  null,
+);
 
 export function useSearch() {
   return useContext(SearchContext);
 }
 
-interface SearchState {
-  isVisible: boolean;
-  query: string;
-  currentMatchIndex: number;
-  totalMatches: number;
-  activeMatchId: string | null;
-  caseSensitive: boolean;
-  wholeWord: boolean;
-  showReplace: boolean;
-  replaceQuery: string;
-}
-
-type SearchAction =
-  | { type: "toggle_visible" }
-  | { type: "open_visible" }
-  | { type: "close" }
-  | { type: "set_query"; query: string }
-  | { type: "set_replace_query"; query: string }
-  | { type: "toggle_case_sensitive" }
-  | { type: "toggle_whole_word" }
-  | { type: "toggle_replace" }
-  | {
-      type: "set_matches";
-      totalMatches: number;
-      currentMatchIndex: number;
-      activeMatchId: string | null;
-    }
-  | {
-      type: "navigate";
-      currentMatchIndex: number;
-      activeMatchId: string | null;
-    };
-
-const initialState: SearchState = {
-  isVisible: false,
-  query: "",
-  currentMatchIndex: 0,
-  totalMatches: 0,
-  activeMatchId: null,
-  caseSensitive: false,
-  wholeWord: false,
-  showReplace: false,
-  replaceQuery: "",
-};
-
-function searchReducer(state: SearchState, action: SearchAction): SearchState {
-  switch (action.type) {
-    case "toggle_visible":
-      return state.isVisible
-        ? { ...initialState }
-        : { ...state, isVisible: true };
-    case "open_visible":
-      return { ...state, isVisible: true };
-    case "close":
-      return { ...initialState };
-    case "set_query":
-      return { ...state, query: action.query };
-    case "set_replace_query":
-      return { ...state, replaceQuery: action.query };
-    case "toggle_case_sensitive":
-      return { ...state, caseSensitive: !state.caseSensitive };
-    case "toggle_whole_word":
-      return { ...state, wholeWord: !state.wholeWord };
-    case "toggle_replace":
-      return { ...state, showReplace: !state.showReplace };
-    case "set_matches":
-      return {
-        ...state,
-        totalMatches: action.totalMatches,
-        currentMatchIndex: action.currentMatchIndex,
-        activeMatchId: action.activeMatchId,
-      };
-    case "navigate":
-      return {
-        ...state,
-        currentMatchIndex: action.currentMatchIndex,
-        activeMatchId: action.activeMatchId,
-      };
-  }
-}
-
-export function SearchProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(searchReducer, initialState);
-  const matchesRef = useRef<MatchResult[]>([]);
-
-  const opts: SearchOptions = useMemo(
-    () => ({ caseSensitive: state.caseSensitive, wholeWord: state.wholeWord }),
-    [state.caseSensitive, state.wholeWord],
-  );
-
-  useHotkeys(
-    "mod+f",
-    (event) => {
-      event.preventDefault();
-      dispatch({ type: "toggle_visible" });
-    },
-    {
-      preventDefault: true,
-      enableOnFormTags: true,
-      enableOnContentEditable: true,
-    },
-    [],
-  );
-
-  useHotkeys(
-    "mod+h",
-    (event) => {
-      event.preventDefault();
-      dispatch({ type: "open_visible" });
-      dispatch({ type: "toggle_replace" });
-    },
-    {
-      preventDefault: true,
-      enableOnFormTags: true,
-      enableOnContentEditable: true,
-    },
-    [],
-  );
-
-  useHotkeys(
-    "esc",
-    () => {
-      dispatch({ type: "close" });
-    },
-    {
-      preventDefault: true,
-      enableOnFormTags: true,
-      enableOnContentEditable: true,
-    },
-    [],
-  );
-
-  const runSearch = useCallback(() => {
-    const container = findSearchContainer();
-    if (!container || !state.query) {
-      matchesRef.current = [];
-      dispatch({
-        type: "set_matches",
-        totalMatches: 0,
-        currentMatchIndex: 0,
-        activeMatchId: null,
-      });
-      return;
-    }
-
-    const matches = getMatchingElements(container, state.query, opts);
-    matchesRef.current = matches;
-    dispatch({
-      type: "set_matches",
-      totalMatches: matches.length,
-      currentMatchIndex: 0,
-      activeMatchId: matches[0]?.id || null,
-    });
-
-    if (matches.length > 0 && !matches[0].id) {
-      matches[0].element.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }
-  }, [state.query, opts]);
-
-  useEffect(() => {
-    runSearch();
-  }, [runSearch]);
-
-  const onNext = useCallback(() => {
-    const matches = matchesRef.current;
-    if (matches.length === 0) return;
-
-    const nextIndex = (state.currentMatchIndex + 1) % matches.length;
-    dispatch({
-      type: "navigate",
-      currentMatchIndex: nextIndex,
-      activeMatchId: matches[nextIndex]?.id || null,
-    });
-    matches[nextIndex]?.element.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }, [state.currentMatchIndex]);
-
-  const onPrev = useCallback(() => {
-    const matches = matchesRef.current;
-    if (matches.length === 0) return;
-
-    const prevIndex =
-      (state.currentMatchIndex - 1 + matches.length) % matches.length;
-    dispatch({
-      type: "navigate",
-      currentMatchIndex: prevIndex,
-      activeMatchId: matches[prevIndex]?.id || null,
-    });
-    matches[prevIndex]?.element.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }, [state.currentMatchIndex]);
-
-  useEffect(() => {
-    if (!state.isVisible || !state.activeMatchId) return;
-
-    const container = findSearchContainer();
-    if (!container) return;
-
-    const element = container.querySelector<HTMLElement>(
-      `[data-word-id="${state.activeMatchId}"]`,
-    );
-
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  }, [state.isVisible, state.activeMatchId]);
-
-  const value = useMemo(
-    () => ({
-      query: state.query,
-      isVisible: state.isVisible,
-      currentMatchIndex: state.currentMatchIndex,
-      totalMatches: state.totalMatches,
-      activeMatchId: state.activeMatchId,
-      caseSensitive: state.caseSensitive,
-      wholeWord: state.wholeWord,
-      showReplace: state.showReplace,
-      replaceQuery: state.replaceQuery,
-      onNext,
-      onPrev,
-      close: () => dispatch({ type: "close" }),
-      setQuery: (query: string) => dispatch({ type: "set_query", query }),
-      toggleCaseSensitive: () => dispatch({ type: "toggle_case_sensitive" }),
-      toggleWholeWord: () => dispatch({ type: "toggle_whole_word" }),
-      toggleReplace: () => dispatch({ type: "toggle_replace" }),
-      setReplaceQuery: (query: string) =>
-        dispatch({ type: "set_replace_query", query }),
-    }),
-    [state, onNext, onPrev],
-  );
-
+export function SearchProvider({
+  view,
+  children,
+}: {
+  view: EditorView["type"];
+  children: React.ReactNode;
+}) {
+  const search = useSessionSearch(view);
   return (
-    <SearchContext.Provider value={value}>{children}</SearchContext.Provider>
+    <SearchContext.Provider value={search}>{children}</SearchContext.Provider>
   );
 }

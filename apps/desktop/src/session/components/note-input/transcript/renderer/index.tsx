@@ -4,6 +4,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 
 import { cn } from "@hypr/utils";
 
+import { useSearch } from "../../search/context";
 import { usePlaybackHighlight } from "./playback-highlight";
 import { SelectionMenu } from "./selection-menu";
 import { TranscriptSeparator } from "./separator";
@@ -30,6 +31,7 @@ export function TranscriptViewer({
   scrollRef: RefObject<HTMLDivElement | null>;
 }) {
   const people = usePeople();
+  const finding = useSearch()?.isVisible ?? false;
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const handleContainerRef = useCallback(
@@ -41,7 +43,7 @@ export function TranscriptViewer({
   );
 
   const { isAtTop, isAtBottom, canScroll, scrollToTop, scrollToBottom } =
-    useTranscriptScroll(containerRef, contentRef, currentActive);
+    useTranscriptScroll(containerRef, contentRef, currentActive && !finding);
 
   const {
     state: playerState,
@@ -133,7 +135,10 @@ export function TranscriptViewer({
         />
       </div>
 
-      <PlaybackTracking containerRef={containerRef} isPlaying={isPlaying} />
+      <PlaybackTracking
+        containerRef={containerRef}
+        isPlaying={isPlaying && !finding}
+      />
       {canScroll && (
         <div
           data-transcript-scroll-controls
