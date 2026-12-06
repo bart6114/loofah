@@ -361,6 +361,12 @@ body:has(.home-page) main footer:not(.home-footer) {
   margin-top: 2.25rem;
 }
 
+.home-hero__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+}
+
 .home-hero__start {
   display: inline-flex;
   align-items: center;

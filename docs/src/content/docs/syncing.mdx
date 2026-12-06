@@ -1,9 +1,11 @@
 ---
 title: "Sync your notes"
-description: "Keep your Loofah vault in sync across Macs with the file-sync tool you already use."
+description: "Send iPhone recordings and notes to your Mac with iCloud Drive, or sync your vault across Macs with your own file-sync tool."
 ---
 
 import { Steps } from "@astrojs/starlight/components";
+
+To send a recording or note from your phone, jump to [Receive iPhone captures](#receive-iphone-captures). Your Mac vault can stay where it is.
 
 Loofah does not have its own sync service. It does not need one: the vault is a folder on your Mac, so you can put it inside Google Drive, iCloud Drive, Dropbox, OneDrive, Syncthing, or another tool that keeps local folders in sync.
 
@@ -64,10 +66,19 @@ Recordings are usually the largest part of a synced vault. Loofah keeps them ind
 
 ## Receive iPhone captures
 
-Use Loofah for iPhone to record or write while away from your Mac. In Loofah on the Mac, open **Settings → Storage** and enable **Receive iPhone captures on this Mac**. Use the same Apple Account with iCloud Drive enabled on both devices. To change the destination, enable the setting on the other Mac and confirm the switch.
+Install [Loofah Notes from the App Store](https://apps.apple.com/app/id6817806920) on an iPhone running iOS 26 or later. You can record and write offline. To send finished captures to your Mac, set up iCloud Drive once.
 
-On iPhone, tap **Stop** or **Done** to finish a recording or note. You can leave the title blank. Reopen it under **Waiting for sync** to edit the title or notes until your Mac starts importing it. You can finish captures offline. If the app quits during a recording, reopening it finishes and queues any audio and notes it recovered. Captures stay on your phone until the Mac confirms that it saved them.
+<Steps>
+
+1. Sign in to the same Apple Account on both devices and enable **iCloud Drive** on each.
+2. In [Loofah on your Mac](/quickstart), open **Settings → Storage** and enable **Receive iPhone captures on this Mac**. To switch Macs later, enable the setting on the other Mac and confirm the switch.
+3. On iPhone, tap **Record** to capture audio or **New note** to write. You can type while recording and leave the title blank. Tap **Stop** to finish a recording or **Done** to save a note.
+4. Open Loofah on both devices. Look for your capture in the Mac sidebar. Your iPhone keeps its copy until your Mac confirms it has saved the capture.
+
+</Steps>
+
+While a capture is under **Waiting for sync**, you can reopen it to edit its title and notes until your Mac starts importing it. If the app quits during a recording, reopening it finishes and queues any audio and notes it recovered.
 
 If a call or another audio interruption pauses a recording, Loofah can continue the same capture when iOS makes the microphone available again. If it stays paused, tap **Resume** to continue or **Done** to keep the audio already recorded. Audio captured before and after the pause reaches your Mac in one recording.
 
-After import, your Mac automatically transcribes recordings on-device. If you’ve configured a summary model, Loofah summarizes eligible recordings after transcription and written notes as soon as they arrive.
+With a [speech model](/quickstart) configured, your Mac automatically transcribes imported recordings on-device. If you’ve configured a summary model, Loofah summarizes eligible recordings after transcription and written notes as soon as they arrive.

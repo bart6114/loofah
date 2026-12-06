@@ -5,6 +5,7 @@ import squircleIcon from "../../../apps/desktop/src-tauri/icons/src/loofah-squir
 import HomeSections from "../components/HomeSections.astro";
 
 const githubUrl = "https://github.com/bart6114/loofah";
+const appStoreUrl = "https://apps.apple.com/app/id6817806920";
 const downloadUrl =
   "https://github.com/bart6114/loofah/releases/download/updater/Loofah_latest_aarch64.dmg";
 ---
@@ -13,7 +14,7 @@ const downloadUrl =
   frontmatter={{
     title: "Free Meeting Transcription for Mac and Windows",
     description:
-      "Free, open-source meeting transcription for Mac and Windows. Record without a bot, transcribe locally, and keep notes as Markdown. No account or subscription.",
+      "Free meeting transcription for Mac and Windows. Record offline with Loofah Notes for iPhone and send notes and audio to your Mac through iCloud.",
     head: [
       { tag: "meta", attrs: { property: "og:type", content: "website" } },
       {
@@ -80,6 +81,7 @@ const downloadUrl =
           </a>
           <nav aria-label="Main navigation">
             <a href="#features">Features</a>
+            <a href="#iphone">For iPhone</a>
             <a href="/compare">Compare</a>
             <a href="/quickstart">Docs</a>
             <a href="/agents/connect-clients">For agents</a>
@@ -102,7 +104,10 @@ const downloadUrl =
 
           <div class="home-hero__actions">
             <DesktopDownloads dark />
-            <a class="home-hero__start" href="/quickstart">Get started <span aria-hidden="true">→</span></a>
+            <div class="home-hero__links">
+              <a class="home-hero__start" href={appStoreUrl}>Get the iPhone app <span aria-hidden="true">↗</span></a>
+              <a class="home-hero__start" href="/quickstart">Get started <span aria-hidden="true">→</span></a>
+            </div>
           </div>
 
           <a class="home-hero__source" href={githubUrl}>
@@ -331,7 +336,7 @@ const downloadUrl =
         </div>
       </section>
     </div>
-    <HomeSections downloadUrl={downloadUrl} />
+    <HomeSections appStoreUrl={appStoreUrl} />
   </div>
 </StarlightPage>
 

@@ -1,0 +1,93 @@
+---
+import { Image } from "astro:assets";
+import note from "../../../apps/mobile/app-store/screenshots/en-US/02-note.png";
+import recording from "../../../apps/mobile/app-store/screenshots/en-US/03-recording.png";
+---
+
+<div class="phones">
+  <div class="phone phone-note">
+    <Image
+      src={note}
+      widths={[220, 440, 660]}
+      sizes="(max-width: 34rem) 42vw, 14rem"
+      format="webp"
+      alt="A written note in Loofah on iPhone about bringing printed sketches to a studio review."
+    />
+  </div>
+  <div class="phone phone-recording">
+    <Image
+      src={recording}
+      widths={[220, 440, 660]}
+      sizes="(max-width: 34rem) 42vw, 14rem"
+      format="webp"
+      alt="Loofah recording a design review while a note is being typed on iPhone."
+    />
+  </div>
+</div>
+
+<style>
+  .phones {
+    position: relative;
+    isolation: isolate;
+    width: min(100%, 34rem);
+    aspect-ratio: 1;
+    margin-inline: auto;
+  }
+
+  .phone {
+    position: absolute;
+    box-sizing: border-box;
+    width: 41%;
+    padding: 1.15%;
+    border: 1px solid #747973;
+    border-radius: 17% / 8%;
+    background: linear-gradient(115deg, #bdc1b6, #303531 17%, #72786f 43%, #252923 69%, #b4baad);
+    box-shadow:
+      inset 0 0 0 1px #eff0e585,
+      0 2px 3px #14261b3d,
+      0 10px 21px -9px #13241dc9,
+      0 30px 39px -21px #13241d9c;
+  }
+
+  .phone img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 15% / 7%;
+    box-shadow: 0 0 0 2px #121513;
+  }
+
+  .phone::before {
+    content: "";
+    position: absolute;
+    top: 2.45%;
+    left: 36.5%;
+    width: 27%;
+    height: 2.7%;
+    border-radius: 999px;
+    background: #101210;
+  }
+
+  .phone::after {
+    content: "";
+    position: absolute;
+    top: 28%;
+    right: -1.25%;
+    width: 0.85%;
+    height: 11%;
+    border-radius: 0 2px 2px 0;
+    background: #60685e;
+  }
+
+  .phone-note {
+    top: 10%;
+    left: 10%;
+    transform: rotate(-8deg);
+  }
+
+  .phone-recording {
+    top: 3%;
+    right: 12%;
+    transform: rotate(6deg);
+  }
+</style>

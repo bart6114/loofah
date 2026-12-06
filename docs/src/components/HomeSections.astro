@@ -1,6 +1,8 @@
 ---
 import DesktopDownloads from "./DesktopDownloads.astro";
+import IPhoneCapturePreview from "./IPhoneCapturePreview.astro";
 
+const { appStoreUrl } = Astro.props;
 
 const features = [
   {
@@ -46,9 +48,9 @@ const questions = [
       "Recording and transcription run locally. If you choose a remote summary provider, the required meeting context goes to that provider. Connected agents can receive the notes you ask them to read, and a sync service can copy files if you configure one. Loofah has no cloud backend or telemetry.",
   },
   {
-    question: "Which computers are supported?",
+    question: "Which devices can I use?",
     answer:
-      "The signed and notarized macOS download supports Apple Silicon Macs running macOS 15 or later. The unsigned Windows preview supports Windows 11 on x64 and ARM64 PCs. Download your models during setup and make a short test recording before your first meeting.",
+      "Loofah runs on Apple Silicon Macs with macOS 15 or later and is available in preview for Windows 11 on x64 and ARM64 PCs. Loofah Notes for iPhone requires iOS 26 or later. You can record and write offline on iPhone, then send finished captures to your Mac through iCloud Drive.",
   },
   {
     question: "Can I transcribe an existing recording?",
@@ -59,6 +61,27 @@ const questions = [
 ---
 
 <div class="home-details">
+  <section class="iphone-section" id="iphone" aria-labelledby="iphone-title">
+    <div class="iphone-section__inner">
+      <div class="iphone-section__copy">
+        <p class="iphone-section__name">Loofah Notes for iPhone</p>
+        <h2 id="iphone-title">Capture on iPhone.<br /><em>Pick up on Mac.</em></h2>
+        <p class="iphone-section__description">
+          Record a conversation or jot down a thought, even offline. When you’re
+          back at your Mac, Loofah brings your notes and audio into your vault
+          through iCloud Drive. Your Mac handles the transcription.
+        </p>
+        <div class="iphone-section__actions">
+          <a class="iphone-section__badge" href={appStoreUrl}>
+            <img src="/images/download-on-the-app-store.svg" alt="Download Loofah Notes on the App Store" width="144" height="48" />
+          </a>
+          <a class="iphone-section__guide" href="/syncing#receive-iphone-captures">Connect your Mac <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+      <IPhoneCapturePreview />
+    </div>
+  </section>
+
   <section class="home-section" id="features" aria-labelledby="features-title">
     <p class="section-eyebrow">From conversation to something useful</p>
     <h2 id="features-title">
@@ -231,6 +254,7 @@ const questions = [
     <span>Loofah · Built on <a href="https://github.com/fastrepl/anarlog"
       >Anarlog</a></span>
     <nav aria-label="Footer navigation">
+      <a href="#iphone">Loofah for iPhone</a>
       <a href="/background">Our story</a>
       <a href="/privacy-policy">Privacy policy</a>
       <a href="/changelog">What's new</a>
@@ -277,6 +301,93 @@ const questions = [
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+.iphone-section {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: #f3efdf;
+  border-bottom: 1px solid #d6dacb;
+}
+.iphone-section::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("/images/loofah-hero-backdrop.jpg") center / cover no-repeat;
+}
+.iphone-section__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  gap: clamp(2rem, 5vw, 6rem);
+  align-items: center;
+  width: min(80rem, 100%);
+  margin: 0 auto;
+  padding: clamp(2rem, 4vw, 4rem) clamp(1.5rem, 5vw, 5rem);
+}
+.iphone-section__copy {
+  padding-block: 1rem;
+}
+.home-details .iphone-section__name {
+  margin: 0 0 1.25rem;
+  color: #486044;
+  font-size: .79rem;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.iphone-section h2 {
+  font-size: clamp(2.8rem, 4.6vw, 4.7rem);
+  line-height: 1.02;
+  letter-spacing: -.055em;
+}
+.iphone-section h2 em {
+  color: #4c6a45;
+  font-weight: 520;
+}
+.home-details .iphone-section__description {
+  max-width: 39ch;
+  margin-block: 1.4rem 1.8rem;
+  color: #394a3b;
+  font-size: clamp(1rem, 1.3vw, 1.12rem);
+}
+.iphone-section__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.65rem;
+  align-items: center;
+}
+.iphone-section__badge, .iphone-section__badge img {
+  display: block;
+}
+.iphone-section__badge {
+  border-radius: .45rem;
+}
+.iphone-section__guide {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  font-size: .9rem;
+  font-weight: 600;
+}
+@media (max-width: 48rem) {
+  .iphone-section__inner {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    padding-block: 3rem 2rem;
+  }
+  .iphone-section__copy {
+    padding: 0;
+  }
+  .iphone-section h2 {
+    font-size: clamp(2.05rem, 10vw, 3.8rem);
+  }
+  .iphone-section::before {
+    background-position: right bottom;
+    background-size: auto 56%;
+    mask-image: linear-gradient(transparent 46%, black 74%);
+  }
 }
 h2 {
   margin: 0;
