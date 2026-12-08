@@ -418,6 +418,11 @@ fn main() {
             built_metallib
         };
         publish_mlx_metallib(&out_dir, &metallib);
+        // SwiftPM 6.2 can enable FluidAudio's default NeMo trait alongside Diarizer.
+        // SwiftPM stages its binary dependency separately from the Swift static library.
+        if swift_output.join(native_outputs::TEXT_PROCESSING).is_file() {
+            println!("cargo:rustc-link-lib=static:-bundle=text_processing_rs");
+        }
 
         for path in swift_runtime_rpaths() {
             println!("cargo:rustc-link-arg=-Wl,-rpath,{path}");
