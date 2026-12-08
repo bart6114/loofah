@@ -99,6 +99,19 @@ fn soniqo_language_support(
                 LanguageSupport::NotSupported
             },
         ),
+        "soniqo-cohere-transcribe-2-nano" => Some(
+            if !live
+                && languages.iter().all(|language| {
+                    hypr_language::COHERE_NANO_LANGUAGE_CODES.contains(&language.iso639_code())
+                })
+            {
+                LanguageSupport::Supported {
+                    quality: LanguageQuality::NoData,
+                }
+            } else {
+                LanguageSupport::NotSupported
+            },
+        ),
         "soniqo-omnilingual" => Some(if live {
             LanguageSupport::NotSupported
         } else {

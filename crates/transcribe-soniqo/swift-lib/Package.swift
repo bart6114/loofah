@@ -1,4 +1,4 @@
-// swift-tools-version:5.9
+// swift-tools-version:6.2
 
 import PackageDescription
 
@@ -16,7 +16,8 @@ let package = Package(
       url: "https://github.com/Brendonovich/swift-rs",
       revision: "01980f981bc642a6da382cc0788f18fdd4cde6df"),
     .package(url: "https://github.com/soniqo/speech-swift", exact: "0.0.29"),
-    .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.15.5"),
+    .package(
+      url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.6", traits: ["Diarizer"]),
   ],
   targets: [
     .target(
@@ -32,5 +33,6 @@ let package = Package(
       ],
       path: "src"
     )
-  ]
+  ],
+  swiftLanguageModes: [.v5]
 )

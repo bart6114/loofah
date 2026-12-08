@@ -350,6 +350,7 @@ fn uses_resilient_soniqo_chunking(model: hypr_transcribe_soniqo::SoniqoModel) ->
         model,
         hypr_transcribe_soniqo::SoniqoModel::ParakeetBatch
             | hypr_transcribe_soniqo::SoniqoModel::OnnxParakeetBatch
+            | hypr_transcribe_soniqo::SoniqoModel::CohereNano
             | hypr_transcribe_soniqo::SoniqoModel::NemotronStreaming
     )
 }

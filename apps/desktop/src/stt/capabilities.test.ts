@@ -65,6 +65,15 @@ test("an explicit live choice still respects model and meeting language restrict
   }
 });
 
+test("Cohere Nano is selectable and records in batch mode", () => {
+  const model = "soniqo-cohere-transcribe-2-nano";
+  expect(isSupportedLocalSttModel(model)).toBe(true);
+  expect(getOnDeviceTranscriptionConfig(model, ["nl", "en"])).toEqual({
+    languages: ["nl", "en"],
+    transcriptionMode: "batch",
+  });
+});
+
 test("Whisper Large V3 transcribes live and preserves Dutch and English", () => {
   expect(isSupportedLocalSttModel("whisper-large-v3")).toBe(true);
   expect(

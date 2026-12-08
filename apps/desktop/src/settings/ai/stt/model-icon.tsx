@@ -13,6 +13,14 @@ const MODEL_ICON_ASSET_BASE = "/assets/model-icons";
 export function getLocalModelIcon(model: string): ModelIconSpec | null {
   const value = model.toLowerCase();
 
+  if (value.includes("cohere")) {
+    return {
+      label: "C",
+      title: "Cohere",
+      className: "border-border bg-card text-muted-foreground",
+    };
+  }
+
   if (value.includes("omnilingual")) {
     return {
       label: "O",
