@@ -11,6 +11,17 @@ impl BatchRuntime for Runtime {
 #[tokio::test]
 #[ignore = "requires installed local models and scripts/generate-import-audio-fixture.py output"]
 async fn synthetic_stereo_is_transcribed_once_with_speakers() {
+    verify_synthetic_imports("soniqo-parakeet-batch").await;
+}
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[tokio::test]
+#[ignore = "requires installed Nano, diarizer, and generated import fixtures"]
+async fn nano_transcribes_long_mono_and_stereo_imports() {
+    verify_synthetic_imports("soniqo-cohere-transcribe-2-nano").await;
+}
+
+async fn verify_synthetic_imports(model: &str) {
     let directory =
         std::env::var("LOOFAH_SYNTHETIC_AUDIO_DIR").expect("synthetic fixture directory");
     assert!(
@@ -30,7 +41,7 @@ async fn synthetic_stereo_is_transcribed_once_with_speakers() {
                 session_id: "synthetic-import-qa".into(),
                 file_path: path.to_string_lossy().into_owned(),
                 provider: BatchProvider::Soniqo,
-                model: Some("soniqo-parakeet-batch".into()),
+                model: Some(model.into()),
                 base_url: hypr_transcribe_soniqo::LOCAL_BASE_URL.into(),
                 api_key: String::new(),
                 languages: vec![],

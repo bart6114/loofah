@@ -22,6 +22,7 @@ export function isSupportedLocalSttModel(
       model === "onnx-parakeet-streaming" ||
       model === "onnx-parakeet-batch" ||
       model === "soniqo-nemotron-3.5-streaming" ||
+      model === "soniqo-cohere-transcribe-2-nano" ||
       model === "soniqo-omnilingual" ||
       model === "whisper-large-v3" ||
       /^Quantized(Tiny|Base|Small)(En)?$/.test(model) ||

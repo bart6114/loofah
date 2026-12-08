@@ -71,6 +71,8 @@ pub enum SoniqoModel {
     NemotronStreaming,
     #[serde(rename = "soniqo-omnilingual")]
     Omnilingual,
+    #[serde(rename = "soniqo-cohere-transcribe-2-nano")]
+    CohereNano,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize)]
@@ -106,6 +108,7 @@ impl SoniqoModel {
         Self::ParakeetBatch,
         Self::NemotronStreaming,
         Self::Omnilingual,
+        Self::CohereNano,
     ];
 
     const KNOWN: &'static [Self] = &[
@@ -115,12 +118,15 @@ impl SoniqoModel {
         Self::ParakeetBatch,
         Self::NemotronStreaming,
         Self::Omnilingual,
+        Self::CohereNano,
     ];
 
     const SELECTABLE: &'static [Self] = &[
         Self::ParakeetStreaming,
         Self::ParakeetBatch,
         Self::NemotronStreaming,
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        Self::CohereNano,
     ];
 
     pub const fn all() -> &'static [Self] {
@@ -146,6 +152,7 @@ impl SoniqoModel {
             Self::OnnxParakeetBatch => "onnx-parakeet-batch",
             Self::ParakeetBatch => "soniqo-parakeet-batch",
             Self::NemotronStreaming => "soniqo-nemotron-3.5-streaming",
+            Self::CohereNano => "soniqo-cohere-transcribe-2-nano",
             Self::Omnilingual => "soniqo-omnilingual",
         }
     }
@@ -157,6 +164,7 @@ impl SoniqoModel {
             Self::OnnxParakeetBatch => "istupakov/parakeet-tdt-0.6b-v3-onnx",
             Self::ParakeetBatch => "aufklarer/Parakeet-TDT-v3-CoreML-INT8",
             Self::NemotronStreaming => "aufklarer/Nemotron-3.5-ASR-Streaming-0.6B-CoreML-INT8",
+            Self::CohereNano => "FluidInference/cohere-transcribe-2.0-nano-coreml",
             Self::Omnilingual => "aufklarer/Omnilingual-ASR-CTC-300M-CoreML-INT8-10s",
         }
     }
@@ -168,6 +176,7 @@ impl SoniqoModel {
             Self::OnnxParakeetBatch => "Parakeet Batch",
             Self::ParakeetBatch => "Soniqo Parakeet Batch",
             Self::NemotronStreaming => "Nemotron 3.5 ASR (Multilingual)",
+            Self::CohereNano => "Cohere Transcribe 2 Nano",
             Self::Omnilingual => "Soniqo Omnilingual",
         }
     }
@@ -183,6 +192,9 @@ impl SoniqoModel {
             Self::NemotronStreaming => {
                 "Live and batch transcription for 28 languages with automatic language detection."
             }
+            Self::CohereNano => {
+                "After-recording transcription for 14 languages with automatic language detection."
+            }
             Self::Omnilingual => "Multilingual batch transcription.",
         }
     }
@@ -194,6 +206,7 @@ impl SoniqoModel {
             Self::OnnxParakeetBatch => 670479942,
             Self::ParakeetBatch => 600 * 1024 * 1024,
             Self::NemotronStreaming => 612_000_000,
+            Self::CohereNano => 529_794_507,
             Self::Omnilingual => 300 * 1024 * 1024,
         }
     }
@@ -266,6 +279,12 @@ impl SoniqoModel {
                     .map(|code| if *code == "nb" { "no" } else { code }.to_string())
                     .collect(),
             ),
+            Self::CohereNano => Some(
+                hypr_language::COHERE_NANO_LANGUAGE_CODES
+                    .iter()
+                    .map(|code| code.to_string())
+                    .collect(),
+            ),
             Self::Omnilingual => None,
         }
     }
@@ -281,11 +300,17 @@ impl SoniqoModel {
                 hypr_language::is_parakeet_tdt_v3_language(language)
             }
             Self::NemotronStreaming => hypr_language::is_nemotron_3_5_language(language),
+            Self::CohereNano => {
+                hypr_language::COHERE_NANO_LANGUAGE_CODES.contains(&language.iso639_code())
+            }
             Self::Omnilingual => true,
         }
     }
 
     pub fn language_hint(self, languages: &[hypr_language::Language]) -> Option<String> {
+        if self == Self::CohereNano && languages.len() != 1 {
+            return None;
+        }
         if self == Self::NemotronStreaming {
             return match languages {
                 [language] => Some(nemotron_language_tag(language)),
@@ -1308,6 +1333,26 @@ mod tests {
     }
 
     #[test]
+    fn nano_supports_batch_language_hints_and_detection() {
+        let model = SoniqoModel::CohereNano;
+        let dutch = "nl-BE".parse().unwrap();
+        assert_eq!(model.as_str().parse::<SoniqoModel>().unwrap(), model);
+        assert!(!model.supports_live());
+        assert_eq!(
+            model.is_available_on_current_platform(),
+            cfg!(all(target_os = "macos", target_arch = "aarch64"))
+        );
+        assert!(model.supports_language(&dutch));
+        assert!(!model.supports_language(&"ru".parse().unwrap()));
+        assert_eq!(
+            model.language_hint(std::slice::from_ref(&dutch)).as_deref(),
+            Some("nl")
+        );
+        assert_eq!(model.language_hint(&[dutch, "en".parse().unwrap()]), None);
+        assert_eq!(model.language_hint(&[]), None);
+    }
+
+    #[test]
     fn parses_model_ids() {
         assert_eq!(
             "soniqo-parakeet-streaming".parse::<SoniqoModel>().unwrap(),
@@ -1328,6 +1373,7 @@ mod tests {
                 SoniqoModel::ParakeetBatch,
                 SoniqoModel::NemotronStreaming,
                 SoniqoModel::Omnilingual,
+                SoniqoModel::CohereNano,
             ]
         );
     }
@@ -1338,7 +1384,10 @@ mod tests {
             SoniqoModel::selectable()
                 .iter()
                 .copied()
-                .filter(|model| *model != SoniqoModel::NemotronStreaming)
+                .filter(|model| !matches!(
+                    model,
+                    SoniqoModel::NemotronStreaming | SoniqoModel::CohereNano
+                ))
                 .collect::<Vec<_>>(),
             &[
                 SoniqoModel::ParakeetStreaming.resolved(),

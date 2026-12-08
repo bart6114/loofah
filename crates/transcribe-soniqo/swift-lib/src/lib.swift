@@ -1,4 +1,5 @@
 import AudioCommon
+import FluidAudio
 import Foundation
 import NemotronStreamingASR
 import OmnilingualASR
@@ -25,6 +26,7 @@ private enum SpeechModelKind: String, CaseIterable {
   case parakeetStreaming = "soniqo-parakeet-streaming"
   case parakeetBatch = "soniqo-parakeet-batch"
   case nemotron = "soniqo-nemotron-3.5-streaming"
+  case cohereNano = "soniqo-cohere-transcribe-2-nano"
   case omnilingual = "soniqo-omnilingual"
 
   static func resolve(_ identifier: String) -> Self? {
@@ -39,6 +41,8 @@ private enum SpeechModelKind: String, CaseIterable {
       return "Soniqo Parakeet Batch"
     case .nemotron:
       return "Nemotron 3.5 (Multilingual)"
+    case .cohereNano:
+      return "Cohere Transcribe 2 Nano"
     case .omnilingual:
       return "Soniqo Omnilingual"
     }
@@ -52,6 +56,8 @@ private enum SpeechModelKind: String, CaseIterable {
       return "aufklarer/Parakeet-TDT-v3-CoreML-INT8"
     case .nemotron:
       return "aufklarer/Nemotron-3.5-ASR-Streaming-0.6B-CoreML-INT8"
+    case .cohereNano:
+      return CohereNano.repo
     case .omnilingual:
       return "aufklarer/Omnilingual-ASR-CTC-300M-CoreML-INT8-10s"
     }
@@ -69,7 +75,7 @@ private enum SpeechModelKind: String, CaseIterable {
       return parakeetBatchMaximumChunkSeconds
     case .nemotron:
       return 25
-    case .omnilingual:
+    case .cohereNano, .omnilingual:
       return 35
     }
   }
@@ -78,7 +84,7 @@ private enum SpeechModelKind: String, CaseIterable {
     switch self {
     case .parakeetBatch:
       return parakeetBatchMinimumChunkSeconds
-    case .parakeetStreaming, .nemotron, .omnilingual:
+    case .parakeetStreaming, .nemotron, .omnilingual, .cohereNano:
       return nil
     }
   }
@@ -87,7 +93,7 @@ private enum SpeechModelKind: String, CaseIterable {
     switch self {
     case .parakeetBatch:
       return parakeetBatchMaximumChunkSeconds
-    case .parakeetStreaming, .nemotron, .omnilingual:
+    case .parakeetStreaming, .nemotron, .omnilingual, .cohereNano:
       return nil
     }
   }
@@ -120,6 +126,8 @@ private enum SpeechModelKind: String, CaseIterable {
         && Self.compiledCoreMLModelReady(at: directory.appendingPathComponent("encoder.mlmodelc"))
         && Self.compiledCoreMLModelReady(at: directory.appendingPathComponent("decoder.mlmodelc"))
         && Self.compiledCoreMLModelReady(at: directory.appendingPathComponent("joint.mlmodelc"))
+    case .cohereNano:
+      return CohereNano.ready(in: directory)
     case .omnilingual:
       return Self.regularFileExists(at: directory.appendingPathComponent("config.json"))
         && Self.regularFileExists(at: directory.appendingPathComponent("tokenizer.model"))
@@ -161,6 +169,10 @@ private enum SpeechModelKind: String, CaseIterable {
           modelId: repo, computeUnits: .all, progressHandler: progressHandler
         )
       )
+    case .cohereNano:
+      return .cohereNano(
+        CoherePipeline(),
+        try await CohereNano.load(in: cacheDirectoryURL(), progress: progressHandler))
     case .omnilingual:
       return .omnilingual(
         try await OmnilingualASRModel.fromPretrained(
@@ -275,6 +287,7 @@ private struct SpeechLanguageConfig: Decodable {
 }
 
 private enum LoadedSpeechModel {
+  case cohereNano(CoherePipeline, CoherePipeline.LoadedModels)
   case streaming(ParakeetStreamingASRModel)
   case parakeetBatch(ParakeetASRModel)
   case omnilingual(OmnilingualASRModel)
@@ -294,22 +307,6 @@ private enum LoadedSpeechModel {
     }
   }
 
-  func transcribe(audio: [Float], sampleRate: Int, language: String?) throws -> String {
-    let normalizedLanguage = language?.trimmingCharacters(in: .whitespacesAndNewlines)
-    let languageHint = (normalizedLanguage?.isEmpty == false) ? normalizedLanguage : nil
-
-    switch self {
-    case .streaming(let model):
-      return try model.transcribeAudio(audio, sampleRate: sampleRate)
-    case .parakeetBatch(let model):
-      return try model.transcribeAudio(audio, sampleRate: sampleRate, language: languageHint)
-    case .nemotron(let model):
-      return try model.transcribeAudio(
-        audio, sampleRate: sampleRate, language: languageHint, padSilence: false)
-    case .omnilingual(let model):
-      return try model.transcribeAudio(audio, sampleRate: sampleRate)
-    }
-  }
 }
 
 private enum LiveSession {
@@ -720,7 +717,29 @@ private actor SoniqoBridge {
       audio: audio,
       sampleRate: sampleRate
     )
-    if case .nemotron(let nemotron) = model {
+    switch model {
+    case .cohereNano(let pipeline, let models):
+      let hint = language.language?.split(separator: "-").first.flatMap {
+        CohereAsrConfig.Language(rawValue: $0.lowercased())
+      }
+      return try await pipeline.transcribe(
+        audio: normalizedAudio, models: models, language: hint, transcriptMode: .verbatim
+      ).text
+    case .streaming(let model):
+      return try autoreleasepool {
+        try model.transcribeAudio(normalizedAudio, sampleRate: sampleRate)
+      }
+    case .parakeetBatch(let model):
+      let hint = language.language?.trimmingCharacters(in: .whitespacesAndNewlines)
+      return try autoreleasepool {
+        try model.transcribeAudio(
+          normalizedAudio, sampleRate: sampleRate, language: hint?.isEmpty == false ? hint : nil)
+      }
+    case .omnilingual(let model):
+      return try autoreleasepool {
+        try model.transcribeAudio(normalizedAudio, sampleRate: sampleRate)
+      }
+    case .nemotron(let nemotron):
       let session = try autoreleasepool {
         try language.nemotronSession(for: nemotron)
       }
@@ -737,10 +756,6 @@ private actor SoniqoBridge {
         await Task.yield()
       }
       return try autoreleasepool { try session.finalize().last?.text ?? text }
-    }
-    return try autoreleasepool {
-      try model.transcribe(
-        audio: normalizedAudio, sampleRate: sampleRate, language: language.language)
     }
   }
 

@@ -5,6 +5,8 @@ pub static SUPPORTED_MODELS: &[LocalModel] = &[
     LocalModel::Soniqo(SoniqoModel::ParakeetStreaming),
     LocalModel::Soniqo(SoniqoModel::ParakeetBatch),
     LocalModel::Soniqo(SoniqoModel::NemotronStreaming),
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    LocalModel::Soniqo(SoniqoModel::CohereNano),
     LocalModel::Whisper(WhisperModel::LargeV3),
     LocalModel::Whisper(WhisperModel::QuantizedLargeTurbo),
     LocalModel::Whisper(WhisperModel::QuantizedSmall),
