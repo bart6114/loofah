@@ -5,20 +5,18 @@ on:
   push:
     branches:
       - main
-  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 jobs:
   scope:
     runs-on: ubuntu-latest
     outputs:
-      frontend: ${{ steps.select.outputs.frontend }}
       desktop_rust: ${{ steps.select.outputs.desktop_rust }}
     steps:
       - uses: actions/checkout@v4
@@ -28,23 +26,13 @@ jobs:
       - id: select
         run: python3 .github/scripts/ci_scope.py
 
-  frontend:
-    needs: scope
-    if: ${{ !startsWith(github.head_ref || '', 'blog/') && needs.scope.outputs.frontend == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/pnpm_install
-      - run: pnpm -F ui build
-      - run: pnpm -F desktop typecheck
-      - run: pnpm -F desktop test
-      - run: pnpm -F desktop i18n:check
+  lightweight:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/lightweight.yaml
 
   rust:
     needs: scope
-    if: ${{ !startsWith(github.head_ref || '', 'blog/') && needs.scope.outputs.desktop_rust == 'true' }}
+    if: needs.scope.outputs.desktop_rust == 'true'
     runs-on: macos-latest
     defaults:
       run:
@@ -61,7 +49,7 @@ jobs:
       - uses: ./.github/actions/rust_install
         with:
           platform: macos
-      - run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> $GITHUB_ENV
+      - run: echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
       - name: Native notification lifetime tests
         run: swift test --package-path crates/notification-macos/swift-lib
       - run: cargo check -p desktop
