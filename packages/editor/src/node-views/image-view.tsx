@@ -4,7 +4,15 @@ import {
   useIsNodeSelected,
 } from "@handlewithcare/react-prosemirror";
 import type { NodeSpec } from "prosemirror-model";
-import { forwardRef, useCallback, useRef, useState } from "react";
+import {
+  createContext,
+  forwardRef,
+  type MouseEvent,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "@hypr/utils";
 
@@ -17,6 +25,11 @@ import { getSafeNodePos } from "./error-boundary";
 const MIN_IMAGE_WIDTH = 15;
 const MAX_IMAGE_WIDTH = 100;
 const DEFAULT_IMAGE_WIDTH = 80;
+
+export const ImageContextMenuContext = createContext<
+  | ((event: MouseEvent, image: { src: string; path?: string }) => void)
+  | undefined
+>(undefined);
 
 function clampImageWidth(value: number) {
   if (Number.isNaN(value)) return DEFAULT_IMAGE_WIDTH;
@@ -96,6 +109,7 @@ export const ResizableImageView = forwardRef<
 >(function ResizableImageView({ nodeProps, ...htmlAttrs }, ref) {
   const { node, getPos } = nodeProps;
   const resolveAttachment = useAttachmentResolver();
+  const onImageContextMenu = useContext(ImageContextMenuContext);
   const attachmentEditingEnabled = useAttachmentEditingEnabled();
   const attachmentId =
     typeof node.attrs.sharedAttachmentId === "string"
@@ -209,6 +223,19 @@ export const ResizableImageView = forwardRef<
         style={imageWidth ? { width: imageWidth } : undefined}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        onContextMenu={
+          onImageContextMenu &&
+          ((event) => {
+            const image = imageRef.current;
+            const src = image?.currentSrc || image?.src;
+            if (src) {
+              onImageContextMenu(event, {
+                src,
+                path: resolvedAttachment?.path,
+              });
+            }
+          })
+        }
       >
         <img
           ref={imageRef}

@@ -18,6 +18,7 @@ export {
   FileAttachmentView,
 } from "./file-attachment-view";
 export {
+  ImageContextMenuContext,
   imageNodeSpec,
   parseImageMetadata,
   ResizableImageView,

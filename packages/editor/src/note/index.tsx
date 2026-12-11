@@ -43,6 +43,7 @@ import {
   AttachmentResolverContext,
   FileAttachmentView,
   getNodeViewFallbackTag,
+  ImageContextMenuContext,
   MentionNodeView,
   ResizableImageView,
   TaskItemView,
@@ -203,6 +204,7 @@ export interface NoteEditorProps {
   initialDraft?: JSONContent | (() => JSONContent | undefined);
   confirmedDraft?: () => JSONContent;
   resolveAttachment?: AttachmentResolver;
+  onImageContextMenu?: ComponentProps<typeof ImageContextMenuContext>["value"];
   mentionConfig?: MentionConfig;
   placeholderComponent?: PlaceholderFunction;
   fileHandlerConfig?: FileHandlerConfig;
@@ -606,6 +608,7 @@ const NoteEditorContent = forwardRef<NoteEditorRef, NoteEditorProps>(
       initialDraft,
       confirmedDraft,
       resolveAttachment,
+      onImageContextMenu,
       mentionConfig,
       placeholderComponent,
       fileHandlerConfig,
@@ -1052,7 +1055,9 @@ const NoteEditorContent = forwardRef<NoteEditorRef, NoteEditorProps>(
                   ]),
                 }}
               >
-                <ProseMirrorDoc />
+                <ImageContextMenuContext value={onImageContextMenu}>
+                  <ProseMirrorDoc />
+                </ImageContextMenuContext>
                 <ViewCapture
                   viewRef={viewRef}
                   onViewReady={onViewReady}

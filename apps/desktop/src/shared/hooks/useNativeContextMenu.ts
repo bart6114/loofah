@@ -1,3 +1,4 @@
+import type { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu, MenuItem, PredefinedMenuItem } from "@tauri-apps/api/menu";
 import { type MouseEvent, useCallback } from "react";
 
@@ -11,7 +12,11 @@ export type MenuItemDef =
     }
   | { separator: true };
 
-async function showNativeContextMenu(items: MenuItemDef[], e: MouseEvent) {
+export async function showNativeContextMenu(
+  items: MenuItemDef[],
+  e: MouseEvent,
+  position?: LogicalPosition,
+) {
   e.preventDefault();
   e.stopPropagation();
 
@@ -30,7 +35,7 @@ async function showNativeContextMenu(items: MenuItemDef[], e: MouseEvent) {
   );
 
   const menu = await Menu.new({ items: menuItems });
-  await menu.popup();
+  await menu.popup(position);
 }
 
 export function useNativeContextMenu(items: MenuItemDef[]) {
