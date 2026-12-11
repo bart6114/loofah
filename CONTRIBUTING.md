@@ -12,6 +12,18 @@ See [README.md](./README.md) for setup, and the
 [GitHub repository](https://github.com/bart6114/loofah) for
 issues.
 
+## Pull request checks
+
+Pull requests run formatting, CI helper tests, desktop lint, workflow security checks,
+and, for frontend changes, the desktop typecheck, frontend tests, and locale checks.
+After merge, `ci` reuses a passing PR result when GitHub records the same base commit
+and file tree. Direct pushes, changed merges, and missing results run those checks on
+`main`.
+
+Affected macOS Rust, Windows x64 and ARM64, CLI, and docs jobs run on `main`.
+You can also dispatch `desktop-ci`, `windows-ci`, or `cli-ci` on a branch before
+merging. Stable desktop releases require successful CI on the source commit.
+
 ## Release build caching
 
 macOS staging and stable builds use `macos-26` with Xcode 26.6, the pinned Rust
