@@ -13,6 +13,7 @@ import { sonnerToast } from "@hypr/ui/components/ui/toast";
 import { cn } from "@hypr/utils";
 
 import { AppLinkView } from "~/editor-bridge/app-link-view";
+import { showImageContextMenu } from "~/editor-bridge/image-context-menu";
 import { useMentionConfig } from "~/editor-bridge/mention-config";
 import { openEditorLink } from "~/editor-bridge/open-editor-link";
 import { sessionMentionDropConfig } from "~/editor-bridge/session-mention-drop";
@@ -119,6 +120,7 @@ export const RawEditor = forwardRef<
         initialDraft={initialDraft}
         confirmedDraft={confirmedDraft}
         resolveAttachment={resolveAttachment}
+        onImageContextMenu={showImageContextMenu}
         handleChange={handleChange}
         onDraftChange={handleDraftChange}
         placeholderComponent={documentTitlePlaceholder}
