@@ -97,6 +97,67 @@ A scheduled full seed after every quiet week would consume a cold macOS build
 even if no release followed. No scheduled builds or billing changes are needed.
 Use a trusted default-branch artifact build to seed on demand.
 
+### Hosted benchmarks on December 26, 2026
+
+**56:35 cold → 16:44 warm** on the same commit, a 70.4% reduction.
+The simulated image change took 16:34. The small Rust edit and CSS edit
+finished under 15 minutes. The identical build missed that goal by 1:44.
+No job met the 10-minute stretch goal or the 8-minute frontend target.
+
+Each row used a fresh standard GitHub-hosted ARM64 runner on image
+`20261215.0569.1`, [commit 2b4c12c52](https://github.com/bart6114/loofah/commit/2b4c12c5270ca1653528275146a40309bfac88df)
+and namespace `bench-v3-1226`. These are single signed artifact jobs with
+real verification and notarization. They exclude queue time and production
+publication. Several attempts timed out before GitHub assigned a runner.
+Only staging omits the separate DMG notarization. The CSS probe held the
+version constant. A real release also changes the CLI version.
+
+Job and Cargo compile times are minutes and seconds. Unit counts come from
+the two Cargo HTML reports. Cache columns show Cargo / Soniqo respectively.
+Restore measures the Cargo archive lookup through extraction and the native
+cache action. Save includes post-action cleanup on writes. A zero can indicate
+a sub-second lookup. Bundle includes app signing and notarization.
+
+| Change | Job | CLI | Desktop | CLI / desktop units | Cache | Restore (s) | Save (s) | Bundle / DMG notarization (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Cold](https://github.com/bart6114/loofah/actions/runs/51957521007) | 56:35 | 27:31 | 21:50 | 883 / 1067 | miss / miss | 0.2 / 0 | 73 / 3 | 111 / 65 |
+| [Identical](https://github.com/bart6114/loofah/actions/runs/51965273577) | 16:44 | 1:59 | 7:22 | 18 / 91 | hit / hit | 74.2 / 5 | 0 / 0 | 103 / 65 |
+| [CSS](https://github.com/bart6114/loofah/actions/runs/51969103568) | 12:53 | 1:13 | 5:19 | 18 / 91 | hit / hit | 59.0 / 4 | 0 / 0 | 114 / 67 |
+| [Desktop Rust](https://github.com/bart6114/loofah/actions/runs/51965296045) | 14:59 | 1:44 | 6:32 | 18 / 91 | hit / hit | 45.1 / 2 | 0 / 0 | 105 / 66 |
+| [Swift source](https://github.com/bart6114/loofah/actions/runs/51969090799) | 31:23 | 16:52 | 6:59 | 18 / 91 | hit / miss | 79.6 / 1 | 0 / 4 | 105 / 63 |
+| [Image label](https://github.com/bart6114/loofah/actions/runs/51965308563) | 16:34 | 2:07 | 7:13 | 18 / 91 | hit / hit | 49.6 / 3 | 0 / 0 | 117 / 65 |
+| [Staging](https://github.com/bart6114/loofah/actions/runs/51967633402) | 15:40 | 1:53 | 7:42 | 18 / 110 | hit / hit | 46.1 / 3 | 0 / 0 | 118 / 0 |
+
+- After the cold seed, Cargo hit **6/6** times and Soniqo **5/6**. Each
+  Cargo restore transferred 2,530,221,878 bytes. The native seed was
+  84,380,761 bytes and the changed native archive was 84,392,041 bytes.
+  Together the original pair was 36.7% smaller than the v0.51.0 archive.
+  Staging restored the stable seed with 19 additional desktop units.
+- The identical run spent 121 seconds in the CLI stage and 480 seconds in
+  the desktop stage including frontend work. The native phases on cold took
+  156 seconds resolving packages, 532 compiling Swift and 294 compiling Metal.
+  Warm native restores took 3.3 and 4.2 seconds. Both restore and post-build
+  manifests matched the cold SHA-256 values on all five native hits.
+  The seed did not contain the optional FluidAudio archive. The
+  [cross-runner fixture](https://github.com/bart6114/loofah/actions/runs/51954066369)
+  covered all three products, scratch exclusion and both image labels.
+- Editing the local Swift dependency left the Cargo key unchanged. It changed
+  the native key and Swift archive digest. Soniqo spent 166 seconds resolving,
+  502 building and 246 recompiling Metal. The Metal digest stayed identical.
+  Splitting the Metal library could save that last interval on Swift-only
+  edits, provided the key covers the MLX revision, headers, flags and tools.
+  Ordinary warm runs already skip all three phases.
+- On the identical run the desktop library took 186 seconds, the Whisper
+  build script 81, listener-core 67 and the `tauri-plugin-windows` build
+  script 54. Units overlap. The final CLI binary took 45 seconds. Reusing an
+  old executable would risk a stale version or embedded frontend. On the CSS
+  run alone, Cargo took 392 seconds and bundling plus DMG notarization took
+  181 more. Even eliminating cache transfer would leave that run over 8 minutes.
+- All successful runs used one real image. On the next image rollout compare
+  the actual toolchain, key pair, restored hashes and unit counts against this
+  baseline. The simulated label proves key independence only. Main needs its
+  own seed after merge.
+
 ### Reproducing a benchmark
 
 Dispatch `desktop-build` with `flavor=stable` and a unique `bench-*` cache
@@ -115,6 +176,8 @@ reports, toolchain, image, inventory, native hashes, build-script logs and
 and post-save timings, including upload size. Count hits separately for each
 layer. Compare actual image revisions as they roll out. Artifact builds exclude
 production capture-profile handling and release uploads.
+
+### Windows verification
 
 Windows ARM64 runs Rust and signing verification alongside the installer build
 and installed-app smoke test. Both jobs must succeed when native Windows CI is
