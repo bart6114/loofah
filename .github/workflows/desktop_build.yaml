@@ -18,6 +18,11 @@ on:
         description: Require verified Soniqo outputs before a warm benchmark
         type: boolean
         default: false
+      scenario:
+        description: Apply a controlled change in an isolated benchmark checkout
+        type: choice
+        options: [unchanged, frontend, rust, native, image]
+        default: unchanged
       legacy-layout:
         description: Benchmark separate target directories and dependency-only caching
         type: boolean
@@ -27,8 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.cache-namespace || 'release-v3' }}-${{ inputs.legacy-layout || false }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ inputs.scenario }}-${{ github.ref }}-${{ inputs.cache-namespace || 'release-v3' }}-${{ inputs.legacy-layout || false }}
+  cancel-in-progress: false
 
 jobs:
   macos:
@@ -56,6 +61,20 @@ jobs:
           source="$(git rev-parse HEAD)"
           base="$(gh api "repos/$GITHUB_REPOSITORY/compare/$source...$GITHUB_SHA" --jq .merge_base_commit.sha)"
           test "$base" = "$source"
+      - name: Apply benchmark input
+        if: inputs.scenario != 'unchanged'
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          NAMESPACE: ${{ inputs.cache-namespace }}
+        run: |
+          [[ "$NAMESPACE" == bench-* ]]
+          case "$SCENARIO" in
+            frontend) echo ':root { --loofah-build-probe: 1; }' >> apps/desktop/src/styles/globals.css ;;
+            rust) echo 'const _: () = ();' >> apps/desktop/src-tauri/src/main.rs ;;
+            native) echo 'private let loofahBuildProbe = 1' >> crates/transcribe-soniqo/swift-lib/src/lib.swift ;;
+            image) echo "ImageVersion=$ImageVersion-simulated" >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
       - uses: ./.github/actions/pnpm_install
       - run: pnpm -F ui build
       - uses: ./.release-ci/.github/actions/macos_release_setup

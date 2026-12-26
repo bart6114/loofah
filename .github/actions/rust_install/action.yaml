@@ -100,6 +100,7 @@ runs:
         done < <(rustup toolchain list)
     - uses: Swatinem/rust-cache@v2
       with:
+        cache-directories: ${{ env.LOOFAH_WORKSPACE_STAMPS }}
         cache-targets: "true"
         cache-on-failure: ${{ inputs.platform == 'windows' }}
         prefix-key: v0-rust${{ steps.cache-key.outputs.suffix }}

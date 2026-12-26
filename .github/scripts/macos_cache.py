@@ -50,7 +50,7 @@ def keys():
     root = Path(os.environ["RUNNER_TEMP"]) / "build-metrics"
     root.mkdir(exist_ok=True)
     image = os.environ["ImageOS"] + "-" + os.environ["ImageVersion"]
-    toolchain = os.environ["NATIVE_TOOLCHAIN"]
+    toolchain = os.environ["NATIVE_TOOLCHAIN"].strip()
     (root / "runner-image.txt").write_text(image + "\n")
     (root / "toolchain.txt").write_text(toolchain + "\n")
     supported = "native_outputs::TEXT_PROCESSING" in (SONIQO / "build.rs").read_text()
@@ -63,6 +63,7 @@ def keys():
         if shared:
             print(f"CARGO_TARGET_DIR={Path.cwd() / 'target'}", file=env)
         if layered:
+            print(f"LOOFAH_WORKSPACE_STAMPS={root.parent}/workspace-stamps", file=env)
             key = native_key(toolchain)
             print(
                 f"LOOFAH_SONIQO_NATIVE_DIR={root.parent}/soniqo-native/{key}", file=env
@@ -91,7 +92,7 @@ def verify(profile):
                 if stream.read(4) != b"MTLB":
                     raise ValueError("Invalid Metal library")
         else:
-            subprocess.run(["lipo", "-verify_arch", "arm64", str(path)], check=True)
+            subprocess.run(["lipo", str(path), "-verify_arch", "arm64"], check=True)
         hashes[name] = file_hash(path)
     expected = "".join(f"{h}  {name}\n" for name, h in hashes.items())
     if (profile / "SHA256SUMS").read_text() != expected:
@@ -99,8 +100,38 @@ def verify(profile):
     return hashes
 
 
+def workspace_stamps(directory):
+    # Cargo compares source mtimes with dep-info. Preserve the actual checkout
+    # time from the matching Cargo archive, never a fixed or git commit time.
+    directory.mkdir(exist_ok=True)
+    manifest = directory / "rust.json"
+    previous = json.loads(manifest.read_text()) if manifest.exists() else {}
+    current = {}
+    restored = 0
+    files = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", "crates/**/*.rs", "plugins/**/*.rs"]
+    )
+    for name in os.fsdecode(files).split("\0"):
+        path = Path(name)
+        if not name or path.is_symlink() or not path.is_file():
+            continue
+        checksum = file_hash(path)
+        stamp = path.stat().st_mtime_ns
+        if name in previous:
+            old_checksum, old_stamp = previous[name]
+            if checksum == old_checksum and 0 < old_stamp < stamp:
+                os.utime(path, ns=(path.stat().st_atime_ns, old_stamp))
+                stamp = old_stamp
+                restored += 1
+        current[name] = [checksum, stamp]
+    manifest.write_text(json.dumps(current))
+    print(f"Preserved timestamps for {restored}/{len(current)} Rust sources")
+
+
 def check(phase):
     if "LOOFAH_SONIQO_NATIVE_DIR" not in os.environ:
+        if os.environ.get("REQUIRE_NATIVE_CACHE") == "true":
+            raise ValueError("These sources do not support verified Soniqo reuse")
         return
     root = Path(os.environ["LOOFAH_SONIQO_NATIVE_DIR"])
     metrics = Path(os.environ["RUNNER_TEMP"]) / "build-metrics"
@@ -109,6 +140,7 @@ def check(phase):
         raise ValueError("Soniqo sources or dependency pins changed during build")
     build = Path(os.environ["CARGO_TARGET_DIR"]) / "release/build"
     if phase == "restored":
+        workspace_stamps(Path(os.environ["LOOFAH_WORKSPACE_STAMPS"]))
         if not root.exists() and os.environ.get("REQUIRE_NATIVE_CACHE") != "true":
             print("Soniqo cache miss")
             return

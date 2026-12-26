@@ -40,8 +40,8 @@ runs:
           set -e
           xcodebuild -version
           xcrun --sdk macosx --show-sdk-build-version
-          xcrun swift --version
-          xcrun clang --version
+          xcrun swift --version | grep -v "^Target:"
+          xcrun clang --version | grep -v "^Target:"
           # Metal's mounted toolchain path contains a per-runner suffix.
           for tool in metal metallib; do
             binary="$(xcrun -f "$tool")"
