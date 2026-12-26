@@ -50,14 +50,15 @@ def keys():
     root = Path(os.environ["RUNNER_TEMP"]) / "build-metrics"
     root.mkdir(exist_ok=True)
     image = os.environ["ImageOS"] + "-" + os.environ["ImageVersion"]
-    toolchain = os.environ["NATIVE_TOOLCHAIN"].strip()
+    compiler = os.environ["NATIVE_TOOLCHAIN"].strip()
+    toolchain = compiler + "\n" + os.environ["METAL_TOOLS"].strip()
     (root / "runner-image.txt").write_text(image + "\n")
     (root / "toolchain.txt").write_text(toolchain + "\n")
     supported = "native_outputs::TEXT_PROCESSING" in (SONIQO / "build.rs").read_text()
     shared = os.environ["LEGACY_LAYOUT"] != "true"
     layered = shared and supported
     # Older tags may retain SwiftPM databases and cannot rehydrate the resources.
-    abi = digest((toolchain if layered else toolchain + image).encode())
+    abi = digest((compiler if layered else toolchain + image).encode())
     with open(os.environ["GITHUB_ENV"], "a") as env:
         print(f"LOOFAH_RUST_ABI={abi}", file=env)
         if shared:

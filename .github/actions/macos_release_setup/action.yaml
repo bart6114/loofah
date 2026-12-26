@@ -42,7 +42,11 @@ runs:
           xcrun --sdk macosx --show-sdk-build-version
           xcrun swift --version | grep -v "^Target:"
           xcrun clang --version | grep -v "^Target:"
-          # Metal's mounted toolchain path contains a per-runner suffix.
+        )"
+        # The mounted Metal toolchain path contains a per-runner suffix.
+        export METAL_TOOLS
+        METAL_TOOLS="$(
+          set -e
           for tool in metal metallib; do
             binary="$(xcrun -f "$tool")"
             shasum -a 256 < "$binary"

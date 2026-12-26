@@ -14,68 +14,107 @@ issues.
 
 ## Release build caching
 
-macOS staging and stable builds use `macos-26` with Xcode 26.6, the pinned Rust
-compiler, and one CI-only `CARGO_TARGET_DIR` at the repository root. The CLI builds
-first so the desktop can reuse compatible dependencies. Bundles are under
-`target/release/bundle/`; local development keeps its existing target layout.
+The macOS jobs in `desktop-release` and artifact-only `desktop-build` share
+`release-v3`, Xcode 26.6 on `macos-26`, the pinned Rust compiler and a single
+CI-only `CARGO_TARGET_DIR`. The CLI runs first. The desktop reuses compatible
+Cargo units. Local development, Windows, Intel CLI, and test profiles keep their
+own layouts. The workflow checkout supplies the cache helpers when building tags.
 
-When the two builds need separate Cargo units for Soniqo, the first publishes the
-Swift archive and Metal library to the runner's temporary directory. The second
-checks their SHA-256 hashes and copies them into its own `OUT_DIR`. Sharing is
-limited to the same native build inputs, target, Cargo profile, and Swift
-configuration in a single job. Build timing artifacts record the restore and save
-steps alongside the existing native compile timings.
+| Layer | Reuse boundary | On a miss |
+| --- | --- | --- |
+| Cargo registry, git, dependencies and workspace libraries | OS/CPU, Rust compiler, compiler environment, selected Xcode, SDK build, Clang and Swift. Cargo manifests, configuration and external pins determine the exact key. | rust-cache can restore an earlier compatible dependency graph. Cargo checks units and rebuilds changed inputs. |
+| Workspace source times | The same Cargo archive contains a per-path SHA-256 and checkout time for tracked Rust sources in `crates/` and `plugins/`. | Changed, new or missing files retain normal checkout behavior. No app, version, generated, frontend or vendored files are backdated. |
+| Soniqo final products | Exact target, release profile/configuration, toolchain including Metal, deployment config, Swift package and lock, source paths and contents, Cargo build helper and swift-rs pins. No prefix fallback. | Resolve SwiftPM, build once, compile Metal, then reuse the results within the job via `native_outputs.rs`. |
+| SwiftPM scratch | Job-local only. | Discard `out/swift-rs` after measuring and before Cargo cache cleanup. SDK file metadata can invalidate a SwiftPM database even across images with identical compiler versions. |
 
-The release cache preserves workspace libraries and native Swift/MLX build outputs.
-Its identity includes the Rust toolchain, Cargo configuration, Xcode/SDK, hosted runner image revision, native
-sources and Swift package locks. Unused preinstalled Rust toolchains are removed
-only on ephemeral GitHub-hosted runners. Staging and stable share a cache family;
-test/debug jobs remain separate. Older tags without resource-restoration support
-use dependency-only caches. Workflow helpers come from the workflow commit even
-when application sources come from an older tag.
+Image revisions are recorded for diagnosis. They no longer partition compatible
+builds. Legacy layouts and older tags without the verified native path retain
+image isolation and dependency-only caching. Use a fresh namespace to invalidate
+immutable archives. Keep the setup and Rust actions as siblings because
+[nested post actions can lose their inputs](https://github.com/actions/runner/issues/2009).
 
-Keep `macos_release_setup` and `rust_install` as sibling workflow steps. Nested
-composite post actions can lose their inputs ([runner issue #2009](https://github.com/actions/runner/issues/2009)),
-which silently disables workspace-output retention when rust-cache saves. The
-`release-v2` namespace replaces those incomplete caches; existing entries are
-[immutable](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching).
-The `release-cache-check` workflow verifies the real action's save/restore behavior
-on separate runners using representative native files in an isolated cache family.
-Those marker-only fixtures use a fixed image identity so runner rollouts do not
-prevent testing retention. Real builds isolate each image revision: Swift may
-invalidate compiled outputs across images even when compiler versions match.
-Each new image needs one seed build; exact cache hits are immutable and cannot
-save outputs rebuilt for a different image.
+The native cache holds one copy of `libsoniqo-swift.a`, `mlx.metallib` and,
+when emitted by FluidAudio, `libtext_processing_rs.a`. The workflow checks the
+input identity, complete SHA-256 manifest, ARM64 archives and Metal header.
+The build script verifies hashes again when restoring to each Cargo output
+directory. A changed package lock during the build fails validation. The app
+and CLI still build and link. The root package version feeds the CLI build
+script, and Tauri embeds the current frontend. Normal signing, notarization,
+bundle, CLI version, entitlement and updater gates still apply.
 
-Configure **Settings → Actions → General → Cache size eviction limit** to 50 GiB
-and an **Actions Cache Storage** budget of $5/month in account billing. At the
-current $0.07/GiB-month rate above the included 10 GiB, full utilization is
-$2.80/month before taxes. These are account settings, not changes made by the
-workflow. A valid payment method is required. Extra capacity does not prevent
-unused caches expiring under GitHub's retention policy.
+GitHub [scopes caches by ref](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching).
+Pull requests use their merge ref. Main cannot read PR or branch seeds.
+On main, an explicit source ref for an artifact build must resolve to an ancestor
+of the workflow commit. Never run untrusted source on a trusted signing ref.
+The separate `release-cache-check` uses tiny ARM64 and Metal fixtures and a
+per-run namespace to test retention across two runners with different image labels.
 
-`desktop-build` supports artifact-only benchmarks without updating releases or
-updater feeds. Dispatch it on the implementation branch with the same `ref` for
-both comparisons. Set `legacy-layout: true` for separate target directories and
-dependency-only caching, and `false` for the shared layout and workspace caching.
-Use a fresh `cache-namespace` for each cold comparison, then repeat the same inputs
-on a fresh runner for a warm comparison. Both variants use the pinned toolchains;
-the hosted runner image can still change, so record its version and compare several
-runs. Set `require-native-cache: true` for the shared-layout warm run to require
-both native libraries and Metal outputs before compilation begins.
-The default namespace is reserved for normal staging/stable builds.
+### Measurements and tradeoffs
 
-The `macos-*-timings` artifacts contain per-stage elapsed times, Cargo HTML reports
-for the CLI and desktop, native phase timings in `native.tsv` (phase, milliseconds,
-Cargo output directory), the selected toolchain, and native-output inventories
-before and after compilation. `cli/native-logs/` and `desktop/native-logs/`
-preserve Soniqo build-script stdout/stderr, including successful Swift compile
-output that Cargo normally hides. Native timings are emitted
-only when the native build script executes. Bundle time includes app signing and
-notarization; stable release jobs separately notarize the outer DMG. Compare build
-and cache time separately from runner queueing. Validate the bundled CLI, Metal
-resources, signatures and local transcription before accepting a performance
-change; the target is a 25% reduction in warm build plus cache overhead.
+The last ten macOS release jobs through v0.51.0 had **0/10** Cargo restores.
+The last ten desktop-build jobs had **1/10**, including two early required-cache
+failures. The [one hit](https://github.com/bart6114/loofah/actions/runs/40889369555)
+restored 5.47 GB in 97 seconds and still compiled 37 CLI and 97 desktop package
+versions. Job durations below exclude queues and other platforms. Compile times
+come from Cargo's release profile log. Save includes post-action cleanup.
+Sizes are decimal GB.
+
+| Release | Job | CLI | Desktop | Restore lookup | Save | GB | Image date | Rust key suffix |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [0.48.0](https://github.com/bart6114/loofah/actions/runs/44776548616) | 63:11 | 31:37 | 22:01 | 0.2s | 99s | 3.97 | Nov 2 | 36ed5634-b4fa51c9 |
+| [0.48.1](https://github.com/bart6114/loofah/actions/runs/46036155633) | 67:21 | 32:17 | 24:15 | 0.3s | 176s | 4.01 | Nov 17 | 7a1dee38-80d329a0 |
+| [0.49.0](https://github.com/bart6114/loofah/actions/runs/46642284295) | 70:37 | 31:48 | 28:14 | 0.2s | 152s | 4.01 | Nov 23 | 3d75f46b-80d329a0 |
+| [0.50.0](https://github.com/bart6114/loofah/actions/runs/48080446762) | 49:58 | 21:56 | 18:31 | 0.3s | 119s | 4.12 | Nov 30 | b93cb7a3-80d329a0 |
+| [0.51.0](https://github.com/bart6114/loofah/actions/runs/48780715971) | 60:49 | 30:53 | 20:35 | 0.3s | 118s | 4.13 | Dec 7 | 35c7ee71-80d329a0 |
+
+The median job took 63:11. Both the 0.48.1 → 0.49.0 and 0.50.0 → 0.51.0
+pairs had unchanged native source digests and dependency suffixes. The image
+changed the restore prefix. The old 14-day timing artifacts expired. For
+0.51.0 the first Swift archive and Metal library timestamps were 288 seconds
+apart, an interval that includes work outside the Metal compiler.
+
+1. **Highest impact, moderate complexity.** Recover compatible Cargo hits
+   across images. v0.51.0 had 652 CLI and 781 desktop package versions compiled,
+   with 386 in both logs. These are package counts, not identical build units.
+   A locked ARM64 Cargo tree comparison found 61 of 638 common package versions
+   had different feature sets, including Tokio process and signal support.
+   Forcing feature unification could change the binaries.
+2. **High impact, moderate risk.** Persist final native products independently.
+   Avoid reusing SwiftPM databases, and let Cargo check per-crate dependencies.
+   The staleness risk of source timestamp restoration is limited by matching
+   both path and content against the accompanying archive.
+3. **Lower priority.** Whisper.cpp runs in the desktop graph only. Its vendored
+   path is excluded from workspace membership and the build script recopies
+   sources when rerun. Raw CMake outputs depend on flags, bindings, compiler
+   and CPU capabilities. No separate unverified CMake reuse. [sccache](https://github.com/mozilla/sccache/blob/main/docs/Rust.md)
+   cannot cache final linker invocations and would add a second storage backend.
+   Keep the existing optimized delivery profile.
+
+The repository reported a 50 GiB limit, seven-day maximum retention and
+16.7 GiB active usage during investigation. No evidence of capacity eviction
+explains the changing prefixes. Entries can still expire after inactivity.
+A scheduled full seed after every quiet week would consume a cold macOS build
+even if no release followed. No scheduled builds or billing changes are needed.
+Use a trusted default-branch artifact build to seed on demand.
+
+### Reproducing a benchmark
+
+Dispatch `desktop-build` with `flavor=stable` and a unique `bench-*` cache
+namespace. Use the same workflow branch and source commit throughout.
+Start with `scenario=unchanged`. After both post steps save, repeat with
+`require-native-cache=true`. Keep that requirement for `frontend` (CSS),
+`rust` (desktop source) and `image` (simulated ImageVersion). Use
+`require-native-cache=false` for `native` (Swift dependency source).
+These changes apply only to the runner checkout. The workflow uploads
+artifacts and does not update releases or feeds. For an older baseline,
+`legacy-layout=true` restores separate target directories.
+
+The 14-day `macos-*-timings` artifacts contain stage durations, Cargo HTML
+reports, toolchain, image, inventory, native hashes, build-script logs and
+`native.tsv` phase milliseconds when the script runs. Use job logs for restore
+and post-save timings, including upload size. Count hits separately for each
+layer. Compare actual image revisions as they roll out. Artifact builds exclude
+production capture-profile handling and release uploads.
 
 Windows ARM64 runs Rust and signing verification alongside the installer build
 and installed-app smoke test. Both jobs must succeed when native Windows CI is

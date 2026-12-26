@@ -6,6 +6,7 @@ on:
     paths:
       - .github/actions/macos_release_setup/**
       - .github/actions/rust_install/**
+      - .github/scripts/macos_cache.py
       - .github/scripts/native_cache_inventory.py
       - .github/workflows/release_cache_check.yaml
 
@@ -19,10 +20,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # These marker-only caches test retention independently of image rollout.
       - uses: ./.github/actions/macos_release_setup
         env:
-          ImageVersion: retention-fixture
+          ImageVersion: fixture-before
         id: release-setup
         with:
           cache-namespace: retention-check-${{ github.run_id }}
@@ -31,19 +31,34 @@ jobs:
           shared-key: ${{ steps.release-setup.outputs.shared-key }}
           cache-workspace-crates: ${{ steps.release-setup.outputs.cache-workspace-crates }}
           workspaces: ${{ steps.release-setup.outputs.workspaces }}
-      # Representative OUT_DIR files exercise rust-cache cleanup without compiling Swift.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.LOOFAH_SONIQO_NATIVE_DIR }}
+          key: soniqo-v1-${{ steps.release-setup.outputs.shared-key }}-${{ steps.release-setup.outputs.native-key }}
       - shell: bash
         env:
           PROBE_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          for hash in 1111111111111111 2222222222222222; do
-            profile="$CARGO_TARGET_DIR/release/build/transcribe-soniqo-$hash/out/swift-rs/soniqo-swift/release"
-            mkdir -p "$profile"
-            printf '%s\n' "$PROBE_ID" > "$profile/libsoniqo-swift.a"
-            printf '%s\n' "$PROBE_ID" > "$profile/mlx.metallib"
-          done
-          python3 .github/scripts/native_cache_inventory.py built --require-units 2
+          python3 .github/scripts/macos_cache.py restored
+          out="$CARGO_TARGET_DIR/release/build/transcribe-soniqo-1111111111111111/out"
+          mkdir -p "$out/swift-rs"
+          echo "$PROBE_ID" > "$out/probe"
+          touch "$out/swift-rs/build.db"
+
+          profile="$LOOFAH_SONIQO_NATIVE_DIR/aarch64-apple-darwin/release/release"
+          mkdir -p "$profile"
+          (
+            cd "$profile"
+            echo 'int probe(void) { return 1; }' | clang -x c -c - -o "$RUNNER_TEMP/probe.o"
+            ar rcs libsoniqo-swift.a "$RUNNER_TEMP/probe.o"
+            cp libsoniqo-swift.a libtext_processing_rs.a
+            echo 'kernel void probe() {}' > "$RUNNER_TEMP/probe.metal"
+            xcrun metal -c "$RUNNER_TEMP/probe.metal" -o "$RUNNER_TEMP/probe.air"
+            xcrun metallib "$RUNNER_TEMP/probe.air" -o mlx.metallib
+            shasum -a 256 libsoniqo-swift.a mlx.metallib libtext_processing_rs.a > SHA256SUMS
+          )
+          python3 .github/scripts/macos_cache.py built
 
   restore:
     needs: save
@@ -52,10 +67,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # These marker-only caches test retention independently of image rollout.
       - uses: ./.github/actions/macos_release_setup
         env:
-          ImageVersion: retention-fixture
+          ImageVersion: fixture-after
         id: release-setup
         with:
           cache-namespace: retention-check-${{ github.run_id }}
@@ -64,14 +78,18 @@ jobs:
           shared-key: ${{ steps.release-setup.outputs.shared-key }}
           cache-workspace-crates: ${{ steps.release-setup.outputs.cache-workspace-crates }}
           workspaces: ${{ steps.release-setup.outputs.workspaces }}
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.LOOFAH_SONIQO_NATIVE_DIR }}
+          key: soniqo-v1-${{ steps.release-setup.outputs.shared-key }}-${{ steps.release-setup.outputs.native-key }}
       - shell: bash
         env:
           PROBE_ID: ${{ github.run_id }}
+          REQUIRE_NATIVE_CACHE: "true"
         run: |
           set -euo pipefail
-          python3 .github/scripts/native_cache_inventory.py restored --require-units 2
-          for hash in 1111111111111111 2222222222222222; do
-            profile="$CARGO_TARGET_DIR/release/build/transcribe-soniqo-$hash/out/swift-rs/soniqo-swift/release"
-            test "$(cat "$profile/libsoniqo-swift.a")" = "$PROBE_ID"
-            test "$(cat "$profile/mlx.metallib")" = "$PROBE_ID"
-          done
+          out="$CARGO_TARGET_DIR/release/build/transcribe-soniqo-1111111111111111/out"
+          test "$(cat "$out/probe")" = "$PROBE_ID"
+          test ! -e "$out/swift-rs"
+          test -s "$LOOFAH_WORKSPACE_STAMPS/rust.json"
+          python3 .github/scripts/macos_cache.py restored
