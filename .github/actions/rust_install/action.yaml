@@ -105,5 +105,5 @@ runs:
         prefix-key: v0-rust${{ steps.cache-key.outputs.suffix }}
         shared-key: ${{ inputs.shared-key }}
         cache-workspace-crates: ${{ inputs.cache-workspace-crates }}
-        env-vars: SDKROOT DEVELOPER_DIR LOOFAH_NATIVE_CACHE
+        env-vars: SDKROOT DEVELOPER_DIR LOOFAH_RUST_ABI
         workspaces: ${{ inputs.workspaces }}
