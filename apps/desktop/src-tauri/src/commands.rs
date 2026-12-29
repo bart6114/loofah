@@ -95,6 +95,7 @@ pub async fn relocate_vault<R: tauri::Runtime>(
         .await
         .map_err(|e| e.to_string())?;
 
+    let _remote_mcp = crate::remote_mcp::before_vault_change(&app).await?;
     let new_path = camino::Utf8PathBuf::from(&new_path);
     if keep_original {
         app.settings()

@@ -130,7 +130,7 @@ function StartupScreen({ status }: { status: StartupStatus | null }) {
         classification.data === "other"
           ? await join(selected, NEW_VAULT_FOLDER_NAME)
           : selected;
-      const result = await settingsCommands.setVaultBase(target);
+      const result = await commands.switchVault(target);
       if (result.status === "error") {
         throw new Error(result.error);
       }

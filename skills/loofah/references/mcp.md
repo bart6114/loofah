@@ -9,7 +9,7 @@ Use these tools when CLI access is unavailable or the user specifically requests
 | `get_meeting` | Read metadata, canonical note, summaries, and action items. |
 | `get_meeting_transcript` | Read the full transcript as `[HH:MM:SS] Speaker: ...` lines, one per speaker turn. |
 
-Available resources:
+Resources are available over local stdio only. The optional OAuth-protected HTTP server exposes the same four tools.
 
 - `loofah://meetings/{meeting_id}`
 - `loofah://meetings/{meeting_id}/transcript`

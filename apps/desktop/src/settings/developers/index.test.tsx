@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("~/types/tauri.gen", () => ({
   commands: {
+    remoteMcpStatus: vi.fn().mockResolvedValue({
+      status: "ok",
+      data: { config: null, error: null, running: false, vault: "/vault" },
+    }),
     checkEmbeddedCli: mocks.checkEmbeddedCli,
     installEmbeddedCli: mocks.installEmbeddedCli,
   },

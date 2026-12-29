@@ -112,8 +112,8 @@ pub enum Command {
         /// Meeting id whose audio should be transcribed
         id: String,
     },
-    /// Run the read-only Loofah MCP server over stdio
-    Mcp,
+    /// Run read-only MCP over stdio, or manage an opt-in remote server
+    Mcp(crate::mcp::Options),
     /// Browse the vault's tag registry
     Tags {
         #[command(subcommand)]

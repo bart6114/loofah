@@ -206,6 +206,7 @@ async fn initialize(
     crate::recording_meta::spawn(app.clone());
     store.set_startup_pending(false);
     state.update(&app, StartupPhase::Ready);
+    crate::remote_mcp::spawn(app.clone());
 
     tokio::task::spawn_blocking(move || {
         if let Err(error) = app.notify().start() {

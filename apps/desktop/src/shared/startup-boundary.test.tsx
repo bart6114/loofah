@@ -24,7 +24,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("~/types/tauri.gen", () => ({
-  commands: { getStartupStatus: mocks.getStartupStatus },
+  commands: {
+    getStartupStatus: mocks.getStartupStatus,
+    switchVault: mocks.setVaultBase,
+  },
   events: {
     startupProgress: {
       listen: vi.fn(async (handler) => {
@@ -46,7 +49,6 @@ vi.mock("@tauri-apps/api/path", () => ({
 vi.mock("@hypr/plugin-settings", () => ({
   commands: {
     classifyVaultDir: mocks.classifyVaultDir,
-    setVaultBase: mocks.setVaultBase,
   },
 }));
 

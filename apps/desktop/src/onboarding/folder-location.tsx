@@ -9,6 +9,7 @@ import { commands as settingsCommands } from "@hypr/plugin-settings";
 
 import { displayPath } from "~/settings/general/storage/path-utils";
 import { scheduleAutomaticRelaunch } from "~/shared/relaunch";
+import { commands } from "~/types/tauri.gen";
 
 export function FolderLocationSection({
   onContinue,
@@ -51,7 +52,7 @@ export function FolderLocationSection({
         throw new Error(copyResult.error);
       }
 
-      const result = await settingsCommands.setVaultBase(newPath);
+      const result = await commands.switchVault(newPath);
       if (result.status === "error") {
         throw new Error(result.error);
       }

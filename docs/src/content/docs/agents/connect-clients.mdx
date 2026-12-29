@@ -21,7 +21,7 @@ loof doctor
 
 CLI and MCP startup automatically initialize a missing or incompatible cache. First connection may take longer; progress appears on stderr. Use `loof --json init` for explicit setup or repair.
 
-For MCP, every client starts the same local command: `loof mcp`.
+The local clients below start `loof mcp`. For clients that connect over HTTPS, see [remote MCP](/agents/mcp#remote-mcp).
 
 ## Claude Desktop on macOS
 
@@ -115,7 +115,7 @@ Try one of these prompts after the client loads Loofah:
 - "List my five most recent meeting notes."
 - "Search my meeting notes for decisions about onboarding."
 
-The server communicates over stdio and opens no network port. Its tools are read-only. Your MCP client and the model behind it may still receive the note content returned by those tools, so check that client's data policy before using it with sensitive meetings. See [Data, privacy, and retention](/data-and-privacy) for Loofah's own data boundaries.
+The local server communicates over stdio and opens no network port. Its tools are read-only. Your MCP client and the model behind it may still receive the note content returned by those tools, so check that client's data policy before using it with sensitive meetings. See [Data, privacy, and retention](/data-and-privacy) for Loofah's own data boundaries.
 
 For tool names and parameters, read the [MCP reference](/reference/mcp). If the server fails to start, use the [error reference](/reference/errors).
 

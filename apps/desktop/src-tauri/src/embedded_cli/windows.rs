@@ -149,7 +149,9 @@ fn bin_dir(command: &str) -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "windows")]
-fn resource_path<R: tauri::Runtime, T: tauri::Manager<R>>(manager: &T) -> Option<PathBuf> {
+pub(crate) fn resource_path<R: tauri::Runtime, T: tauri::Manager<R>>(
+    manager: &T,
+) -> Option<PathBuf> {
     let sidecar = std::env::current_exe().ok()?.parent()?.join("loof.exe");
     if sidecar.is_file() {
         return Some(sidecar);
@@ -166,6 +168,9 @@ fn resource_path<R: tauri::Runtime, T: tauri::Manager<R>>(manager: &T) -> Option
         .ok()
         .filter(|path| path.is_file())
         .or_else(|| {
+            if !cfg!(debug_assertions) {
+                return None;
+            }
             let path = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("resources")
                 .join(name);

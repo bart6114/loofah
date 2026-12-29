@@ -166,6 +166,84 @@ export const commands = {
       else return { status: "error", error: e as any };
     }
   },
+  async remoteMcpStatus(): Promise<Result<RemoteMcpStatus, string>> {
+    try {
+      return { status: "ok", data: await TAURI_INVOKE("remote_mcp_status") };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
+  async configureRemoteMcp(
+    config: RemoteMcpConfig | null,
+  ): Promise<Result<null, string>> {
+    try {
+      return {
+        status: "ok",
+        data: await TAURI_INVOKE("configure_remote_mcp", { config }),
+      };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
+  async inspectRemoteMcp(
+    code: string,
+  ): Promise<Result<RemoteMcpRequest, string>> {
+    try {
+      return {
+        status: "ok",
+        data: await TAURI_INVOKE("inspect_remote_mcp", { code }),
+      };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
+  async approveRemoteMcp(code: string): Promise<Result<null, string>> {
+    try {
+      return {
+        status: "ok",
+        data: await TAURI_INVOKE("approve_remote_mcp", { code }),
+      };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
+  async remoteMcpConnections(): Promise<Result<RemoteMcpConnection[], string>> {
+    try {
+      return {
+        status: "ok",
+        data: await TAURI_INVOKE("remote_mcp_connections"),
+      };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
+  async revokeRemoteMcp(id: string): Promise<Result<null, string>> {
+    try {
+      return {
+        status: "ok",
+        data: await TAURI_INVOKE("revoke_remote_mcp", { id }),
+      };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
+  async switchVault(newPath: string): Promise<Result<null, string>> {
+    try {
+      return {
+        status: "ok",
+        data: await TAURI_INVOKE("switch_vault", { newPath }),
+      };
+    } catch (e) {
+      if (e instanceof Error) throw e;
+      else return { status: "error", error: e as any };
+    }
+  },
   /**
    * Settings' "change storage location", with the session store frozen for the duration:
    * the plugin's bare `copy_vault`/`move_vault` know nothing about in-flight writes, so
@@ -1254,6 +1332,23 @@ export type RebuildReport = {
    */
   ghost_sessions: string[];
   errors: string[];
+};
+export type RemoteMcpConfig = { publicUrl: string; listen: string };
+export type RemoteMcpConnection = {
+  id: string;
+  client: string;
+  redirect_uri: string;
+};
+export type RemoteMcpRequest = {
+  vault: string;
+  client: string;
+  redirect_uri: string;
+  origin: string;
+};
+export type RemoteMcpStatus = {
+  config: RemoteMcpConfig | null;
+  running: boolean;
+  error: string | null;
 };
 export type ScoredTagSuggestion = { name: string; confidence: number };
 /**

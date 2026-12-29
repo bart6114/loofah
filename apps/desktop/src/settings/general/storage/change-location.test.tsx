@@ -26,13 +26,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@hypr/plugin-settings", () => ({
   commands: {
     vaultBase: mocks.vaultBase,
-    setVaultBase: mocks.setVaultBase,
     classifyVaultDir: mocks.classifyVaultDir,
   },
 }));
 
 vi.mock("~/types/tauri.gen", () => ({
-  commands: { relocateVault: mocks.relocateVault },
+  commands: {
+    relocateVault: mocks.relocateVault,
+    switchVault: mocks.setVaultBase,
+  },
 }));
 
 vi.mock("@hypr/plugin-opener2", () => ({

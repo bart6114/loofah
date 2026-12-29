@@ -68,7 +68,7 @@ export function ChangeLocationRow() {
     mutationFn: async (action: VaultAction) => {
       const result =
         action.kind === "switch"
-          ? await settingsCommands.setVaultBase(action.path)
+          ? await tauriCommands.switchVault(action.path)
           : await tauriCommands.relocateVault(
               action.path,
               action.kind === "copy",

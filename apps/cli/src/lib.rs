@@ -16,6 +16,15 @@ pub async fn run(args: Args) -> Result<u8> {
         let ready = commands::doctor::run(&args, args.json)?;
         return Ok(if ready { 0 } else { 1 });
     }
+    if let cli::Command::Mcp(options) = &args.command
+        && options
+            .command
+            .as_ref()
+            .is_some_and(|command| !matches!(command, mcp::Command::Serve { .. }))
+    {
+        mcp::manage(options, args.json).await?;
+        return Ok(0);
+    }
     let vault = vault::open(&args)?;
     let cache = hypr_search_cache::Cache::for_vault(&vault)?;
     let explicit_init = matches!(&args.command, cli::Command::Init);
@@ -183,7 +192,10 @@ async fn dispatch(
             .await;
         }
         cli::Command::Transcribe { id } => commands::transcribe::run(vault, &id, args.json).await?,
-        cli::Command::Mcp => mcp::serve(vault.to_path_buf(), cache.clone()).await?,
+        cli::Command::Mcp(options) => match options.command {
+            None => mcp::serve(vault.to_path_buf(), cache.clone()).await?,
+            Some(_) => mcp::serve_remote(options, vault, cache.clone()).await?,
+        },
         cli::Command::Tags { command } => commands::tags::run(cache, command, args.json).await?,
     }
 

@@ -23,6 +23,10 @@ API keys are stored in the macOS login Keychain. Review a provider's retention a
 
 For local summaries on Mac, use LM Studio or Ollama. See [Use the app offline](/offline).
 
+## Remote MCP
+
+[Remote MCP](/agents/mcp#remote-mcp) is off by default. If you enable it, clients you approve can search all sessions and read notes, summaries, tasks and full transcripts through your HTTPS proxy. The server stores authorization state separately from your vault on the machine that runs it. Revoke a connection to prevent future requests. Check with the client provider about data already sent.
+
 ## Audio retention
 
 Your Mac keeps vault recordings until you delete them. Transcription keeps the vault recording, including when you transcribe through the CLI.
