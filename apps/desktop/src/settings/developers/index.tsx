@@ -14,12 +14,14 @@ import { Button } from "@hypr/ui/components/ui/button";
 import { sonnerToast } from "@hypr/ui/components/ui/toast";
 import { cn } from "@hypr/utils";
 
+import { RemoteMcpSection } from "./remote-mcp";
+
 import { SettingsPageTitle } from "~/settings/page-title";
 import { commands, type EmbeddedCliStatus } from "~/types/tauri.gen";
 
 const CLI_STATUS_QUERY_KEY = ["embedded-cli-status"] as const;
 const CLI_GUIDE_URL = "https://github.com/bart6114/loofah";
-const MCP_GUIDE_URL = "https://github.com/bart6114/loofah";
+const MCP_GUIDE_URL = "https://loofah.io/agents/mcp/";
 
 async function loadStatus() {
   const result = await commands.checkEmbeddedCli();
@@ -97,6 +99,7 @@ export function SettingsDevelopers() {
         onInstall={() => installMutation.mutate()}
       />
       <McpSection status={status} />
+      <RemoteMcpSection />
     </div>
   );
 }

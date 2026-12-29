@@ -133,6 +133,9 @@ output. Vault commands automatically initialize a missing or incompatible local 
 | `import` | Import an audio file as a new session or into an existing one. |
 | `transcribe` | Transcribe a session's audio with the configured on-device model. |
 | `mcp` | Run the read-only MCP server over stdio. |
+| `mcp serve` | Start the opt-in remote MCP server behind an HTTPS proxy. |
+| `mcp inspect`, `mcp approve` | Review a pending request and grant whole-vault read access only with the owner’s explicit approval. |
+| `mcp connections`, `mcp revoke` | List remote connections or withdraw access. |
 | `tags list` | List every tag registered in the vault. |
 
 Per-command flags are documented at

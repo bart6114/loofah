@@ -3,7 +3,15 @@ title: "MCP reference"
 description: "Tools, resources, limits, and transport details exposed by Loofah MCP."
 ---
 
-Run the server with `loof mcp`. It uses the MCP `2024-11-05` protocol over stdio. Tools do not change vault content. Every search, list, and resource-list request refreshes the shared local cache, including while the server stays running. Detail tools and resource reads use the current vault files. Startup automatically builds a missing or incompatible cache, reporting progress on stderr before the MCP connection is established. For corruption, run `loof --json init` to repair the cache.
+Run the local server with `loof mcp`. It uses the MCP `2024-11-05` protocol over stdio. Tools do not change vault content. Every search, list, and resource-list request refreshes the shared local cache, including while the server stays running. Detail tools and resource reads use the current vault files. Startup automatically builds a missing or incompatible cache, reporting progress on stderr before the MCP connection is established. For corruption, run `loof --json init` to repair the cache.
+
+## Remote transport
+
+The optional [remote server](/agents/mcp#remote-mcp) uses stateless Streamable HTTP at `/mcp`. It exposes the four tools below. Resource listing and reading are available only over stdio.
+
+An unauthenticated request returns HTTP 401 with a Bearer challenge pointing to `/.well-known/oauth-protected-resource/mcp`. The server publishes `/.well-known/oauth-authorization-server`. Clients use authorization code with PKCE S256, the public MCP URL as the resource, and the `loofah:read` scope. Every connection needs local approval. Store each new refresh token when rotating credentials.
+
+Remote queries accept up to 1,024 UTF-8 bytes and 64 words, up to 64 tags of 256 bytes each and an offset up to 10,000. The request body limit is 128 KiB.
 
 ## Tools
 

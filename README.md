@@ -54,6 +54,8 @@ transcribes on your Mac, then saves the notes as Markdown in your vault.
   sign up for.
 - **CLI and MCP support.** The included `loof` CLI and MCP server can give your
   scripts and coding agents read-only access to meeting notes through MCP.
+  Use local stdio or [enable remote MCP](https://loofah.io/agents/mcp/#remote-mcp)
+  with OAuth behind your own HTTPS proxy.
   The CLI also creates notes, imports recordings, and saves agent work.
 
 Read the [first-meeting guide](https://loofah.io/quickstart/), prepare an

@@ -7,6 +7,9 @@ use serde::Serialize;
 #[cfg(any(target_os = "windows", test))]
 mod windows;
 
+#[cfg(target_os = "windows")]
+pub(crate) use windows::resource_path as resolve_resource_path;
+
 const DEV_BUNDLE_ID: &str = "io.loofah.dev";
 #[cfg(target_os = "macos")]
 const MANAGED_CLI_DIR: &str = ".loof-cli";
@@ -223,7 +226,9 @@ fn install_path_for_command(command_name: &str) -> Option<PathBuf> {
 }
 
 #[cfg(target_os = "macos")]
-fn resolve_resource_path<R: tauri::Runtime, T: tauri::Manager<R>>(manager: &T) -> Option<PathBuf> {
+pub(crate) fn resolve_resource_path<R: tauri::Runtime, T: tauri::Manager<R>>(
+    manager: &T,
+) -> Option<PathBuf> {
     use tauri::path::BaseDirectory;
 
     if let Some(sidecar_path) = std::env::current_exe()
@@ -245,6 +250,9 @@ fn resolve_resource_path<R: tauri::Runtime, T: tauri::Manager<R>>(manager: &T) -
         return Some(bundled_resource_path);
     }
 
+    if !cfg!(debug_assertions) {
+        return None;
+    }
     let debug_path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("resources")
         .join("cli")

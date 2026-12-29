@@ -11,6 +11,8 @@ path = "src/main.rs"
 serde_json = { workspace = true }
 
 [dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true, features = ["form"] }
 hypr-agent-access = { workspace = true }
 hypr-export-core = { workspace = true }
 hypr-fs-sync-core = { workspace = true }
@@ -19,18 +21,24 @@ hypr-search-cache = { workspace = true }
 hypr-transcribe-soniqo = { workspace = true }
 hypr-vault-read = { workspace = true }
 hypr-vault-write = { workspace = true }
+oauth-provider = "0.1.4"
+oauth-provider-axum = "0.1.4"
+oauth-provider-mcp = "0.1.4"
+oauth-provider-sqlite = "0.1.4"
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio"] }
+tower-http = { workspace = true, features = ["limit", "timeout"] }
 
 owhisper-interface = { workspace = true }
 
 chrono = { workspace = true }
 clap = { workspace = true, features = ["derive", "env"] }
 dirs = { workspace = true }
-rmcp = { workspace = true, features = ["server", "transport-io"] }
+rmcp = { workspace = true, features = ["server", "transport-io", "transport-streamable-http-server"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["io-std", "macros", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
 url = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
 
@@ -38,4 +46,7 @@ uuid = { workspace = true, features = ["v4"] }
 cli-docs = { path = "../../crates/cli-docs" }
 hound = { workspace = true }
 insta = { workspace = true, features = ["json"] }
+reqwest = { workspace = true, features = ["json", "form", "query"] }
 rmcp = { workspace = true, features = ["client"] }
+tokio = { workspace = true, features = ["process"] }
+tower = { workspace = true, features = ["util"] }

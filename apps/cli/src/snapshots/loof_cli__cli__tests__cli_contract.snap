@@ -624,9 +624,16 @@ expression: canonicalize_json(contract)
       "synopsis": "loof transcribe [-h] <id>"
     },
     {
-      "about": "Run the read-only Loofah MCP server over stdio",
+      "about": "Run read-only MCP over stdio, or manage an opt-in remote server",
       "name": "loof mcp",
       "options": [
+        {
+          "flags": "--state-dir",
+          "help": "Private, machine-local directory for this server's OAuth state",
+          "is_flag": false,
+          "required": false,
+          "value_name": "STATE_DIR"
+        },
         {
           "flags": "-h, --help",
           "help": "Print help",
@@ -634,7 +641,120 @@ expression: canonicalize_json(contract)
           "required": false
         }
       ],
-      "synopsis": "loof mcp [-h]"
+      "subcommands": [
+        {
+          "about": "Start an OAuth-protected Streamable HTTP server behind an HTTPS proxy",
+          "name": "loof mcp serve",
+          "options": [
+            {
+              "flags": "--public-url",
+              "help": "External HTTPS origin without /mcp",
+              "is_flag": false,
+              "required": true,
+              "value_name": "PUBLIC_URL"
+            },
+            {
+              "default": "127.0.0.1:8787",
+              "flags": "--listen",
+              "help": "Loopback address and port",
+              "is_flag": false,
+              "required": false,
+              "value_name": "LISTEN"
+            },
+            {
+              "flags": "--socket",
+              "help": "Private Unix socket instead of TCP (Unix only)",
+              "is_flag": false,
+              "required": false,
+              "value_name": "SOCKET"
+            },
+            {
+              "flags": "-h, --help",
+              "help": "Print help",
+              "is_flag": false,
+              "required": false
+            }
+          ],
+          "synopsis": "loof mcp serve <--public-url> [--listen] [--socket] [-h]"
+        },
+        {
+          "about": "Show a pending authorization request without approving it",
+          "arguments": [
+            {
+              "name": "CODE",
+              "required": true
+            }
+          ],
+          "name": "loof mcp inspect",
+          "options": [
+            {
+              "flags": "-h, --help",
+              "help": "Print help",
+              "is_flag": false,
+              "required": false
+            }
+          ],
+          "synopsis": "loof mcp inspect [-h] <code>"
+        },
+        {
+          "about": "Approve a code from a connection you started in your browser",
+          "arguments": [
+            {
+              "name": "CODE",
+              "required": true
+            }
+          ],
+          "name": "loof mcp approve",
+          "options": [
+            {
+              "flags": "--yes",
+              "help": "Skip the confirmation prompt after reviewing the request with inspect",
+              "is_flag": true,
+              "required": false
+            },
+            {
+              "flags": "-h, --help",
+              "help": "Print help",
+              "is_flag": false,
+              "required": false
+            }
+          ],
+          "synopsis": "loof mcp approve [--yes] [-h] <code>"
+        },
+        {
+          "about": "List authorized clients",
+          "name": "loof mcp connections",
+          "options": [
+            {
+              "flags": "-h, --help",
+              "help": "Print help",
+              "is_flag": false,
+              "required": false
+            }
+          ],
+          "synopsis": "loof mcp connections [-h]"
+        },
+        {
+          "about": "Revoke one connection by ID, or use all to revoke every connection",
+          "arguments": [
+            {
+              "name": "ID",
+              "required": true
+            }
+          ],
+          "name": "loof mcp revoke",
+          "options": [
+            {
+              "flags": "-h, --help",
+              "help": "Print help",
+              "is_flag": false,
+              "required": false
+            }
+          ],
+          "synopsis": "loof mcp revoke [-h] <id>"
+        }
+      ],
+      "synopsis": "loof mcp [--state-dir] [-h] <command>"
     },
     {
       "about": "Browse the vault's tag registry",

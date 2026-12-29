@@ -130,7 +130,24 @@ Inside a vault it also restores the root [`AGENTS.md` agent guide](/agents/vault
 loof mcp
 ```
 
-Starts the read-only MCP server over stdio. Do not write other output to the server's stdout.
+Starts the read-only MCP server over stdio. Keep stdout reserved for MCP.
+
+For [remote access](/agents/mcp#remote-mcp), configure an HTTPS proxy and use these commands.
+
+```bash
+loof mcp serve --public-url https://notes.example.com --listen 127.0.0.1:8787
+loof mcp inspect CODE
+loof mcp approve CODE
+loof mcp connections
+loof mcp revoke ID
+loof mcp revoke all
+```
+
+- `--public-url` or `LOOF_MCP_PUBLIC_URL` sets the HTTPS origin without a path. Give clients that origin followed by `/mcp`.
+- `--listen` accepts a loopback address and port (default `127.0.0.1:8787`). On Unix, use `--socket /absolute/path/mcp.sock` instead for a socket in a private directory with mode `0700`. The process prints `READY` after binding. Desktop uses `--parent-stdin` to stop the server when its parent closes stdin.
+- `loof mcp --state-dir DIR serve …` or `LOOF_MCP_STATE_DIR` selects a private local directory outside the vault. Use the same directory for management commands. Each server needs its own directory. The default is `loof-remote-mcp` under your local data directory. Desktop manages separate state for each app channel.
+- `inspect` shows the pending request without granting access. `approve` prompts for confirmation. Use `--yes` only after reviewing the request. With `--json`, approval requires `--yes`.
+- `revoke` accepts the connection ID from `connections` or `all`. Stopping the process preserves grants across restarts. A different vault path or origin requires new approval.
 
 ## Help and version
 

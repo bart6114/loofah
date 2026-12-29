@@ -1,15 +1,15 @@
 ---
 title: "MCP for agents"
-description: "Connect an MCP client to the local knowledge vault over stdio."
+description: "Connect a local MCP client over stdio or authorize a remote client over HTTPS."
 ---
 
 For agents with shell access, we recommend the [CLI](/agents/cli) for both reading and writing. Start with the [skill installation prompt](/agents/skills#install-with-a-prompt) to make your agent aware of it and remember to use it. MCP is an optional read-only connection for clients without shell access, or when you prefer MCP.
 
-The MCP server is part of the `loof` executable. It communicates through standard input and output. It does not open a network port or send vault data to a hosted service. It is read-only: to create sessions, edit notes, attach source artifacts, or import and transcribe audio, use the [CLI](/reference/cli).
+The MCP server is part of the `loof` executable. By default, `loof mcp` communicates over standard input and output (stdio), without opening a network port. You can also [enable remote MCP](#remote-mcp). Both modes are read-only: to create sessions, edit notes, attach source artifacts, or import and transcribe audio, use the [CLI](/reference/cli).
 
 The MCP tool names retain `meeting` for compatibility, but they can also return standalone knowledge sessions that have no recording or transcript.
 
-## Configure a client
+## Configure a local client
 
 ```json
 {
@@ -36,6 +36,38 @@ For a custom vault path:
   }
 }
 ```
+
+## Remote MCP
+
+Use remote MCP for ChatGPT or another OAuth-capable Streamable HTTP client. You need a dedicated HTTPS origin that forwards requests to Loofah. Remote access starts off.
+
+:::caution[What you share]
+An approved client can search the entire vault and read standalone notes, summaries, tasks and full transcripts. This includes speaker names and search snippets. Check the client’s retention policy before connecting. Only approve a connection you started yourself. Never use a code someone else sends you.
+:::
+
+### Start the server
+
+Choose one way to run it.
+
+- **Desktop** — In **Settings → Agents → Remote MCP**, enter your public HTTPS origin, such as `https://notes.example.com`, and select **Enable remote MCP**. Keep Loofah running. Closing the app stops the server. Disabling remote access also revokes connections.
+- **CLI** — For a headless server, run the following command as the user who owns the vault. You can supervise it with a service manager such as systemd.
+
+```bash
+loof --vault-path /path/to/vault mcp serve --public-url https://notes.example.com
+```
+
+Forward the **whole origin** to `http://127.0.0.1:8787`, including `/.well-known/`, `/authorize`, `/oauth/` and `/mcp`. Preserve the public Host header and Authorization header. Use a trusted proxy because it can see vault responses. Terminate TLS there, disable caching, and keep query strings, headers and request bodies out of logs. Loofah reads the local files you provide. You manage any vault synchronization separately.
+
+### Connect a client
+
+1. Add `https://notes.example.com/mcp` in your client and select OAuth. The client can identify itself with a Client ID Metadata Document or register dynamically.
+2. Open the authorization page from the client. Check the origin and copy the eight-character code. It expires in five minutes.
+3. On desktop, enter the code under **Remote MCP** and select **Review**. For a CLI server, run `loof mcp approve CODE` as the same user on the server, over SSH if needed. Verify the client, callback URL and vault before approving. Dynamically registered clients supply their own names.
+4. Return to the browser. The page checks for approval automatically. If necessary, select **Check approval**.
+
+Use **Connected clients** to revoke desktop connections. For a CLI server, use `loof mcp connections` and `loof mcp revoke ID`. Revocation stops future access. The client may retain data it already retrieved.
+
+See the [CLI options](/reference/cli#mcp-command) for a Unix socket or a separate state directory.
 
 ## Recommended order
 

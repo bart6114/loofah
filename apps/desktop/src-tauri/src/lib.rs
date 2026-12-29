@@ -10,6 +10,7 @@ mod iphone_capture;
 mod legacy_db;
 mod legacy_llm;
 mod recording_meta;
+mod remote_mcp;
 mod search_index;
 mod session_store;
 mod startup;
@@ -191,7 +192,8 @@ pub async fn main() {
     let mut builder = tauri_plugin_windows::extend_builder(tauri::Builder::default())
         .manage(audio)
         .manage(dictation::DictationState::default())
-        .manage(chatgpt::ChatgptState::default());
+        .manage(chatgpt::ChatgptState::default())
+        .manage(remote_mcp::RemoteMcpState::default());
 
     // https://docs.crabnebula.dev/plugins/tauri-e2e-tests/#macos-support
     #[cfg(all(target_os = "macos", feature = "automation"))]
@@ -451,6 +453,7 @@ pub async fn main() {
         tauri::RunEvent::Exit => {
             app.state::<dictation::DictationState>().shutdown();
             app.state::<chatgpt::ChatgptState>().shutdown();
+            app.state::<remote_mcp::RemoteMcpState>().shutdown();
             // Last resort for any platform path where Exit fires without the
             // ExitRequested/complete_app_exit flush having run. flush_all is a no-op when
             // nothing is dirty, so this can never double-write.
@@ -553,6 +556,13 @@ fn make_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::set_recently_opened_sessions::<tauri::Wry>,
             commands::check_embedded_cli::<tauri::Wry>,
             commands::install_embedded_cli::<tauri::Wry>,
+            remote_mcp::remote_mcp_status::<tauri::Wry>,
+            remote_mcp::configure_remote_mcp::<tauri::Wry>,
+            remote_mcp::inspect_remote_mcp::<tauri::Wry>,
+            remote_mcp::approve_remote_mcp::<tauri::Wry>,
+            remote_mcp::remote_mcp_connections::<tauri::Wry>,
+            remote_mcp::revoke_remote_mcp::<tauri::Wry>,
+            remote_mcp::switch_vault::<tauri::Wry>,
             commands::relocate_vault::<tauri::Wry>,
             dictation::dictation_start,
             dictation::dictation_stop,

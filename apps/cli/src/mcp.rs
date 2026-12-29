@@ -1,3 +1,8 @@
+mod http;
+mod oauth;
+mod remote;
+pub(crate) use remote::{Command, Options, manage, serve_remote};
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -309,7 +314,7 @@ mod tests {
         LoofahMcpServer::new(vault.to_path_buf(), cache)
     }
 
-    fn seed_vault_with_meeting() -> tempfile::TempDir {
+    pub(super) fn seed_vault_with_meeting() -> tempfile::TempDir {
         let vault = tempfile::tempdir().unwrap();
         let dir = vault.path().join("sessions/meeting-1");
         std::fs::create_dir_all(&dir).unwrap();

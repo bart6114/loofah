@@ -145,3 +145,7 @@ Run `loof --json sessions rename SESSION_ID "New title"` to change only the titl
 Titles are stored verbatim, including empty strings. The id, directory, other metadata,
 and content stay unchanged. JSON returns `command: "sessions.rename"` with `data` fields
 `id` and `title`. Missing sessions return `not_found` (exit 2). The `meetings` alias works too.
+
+## Remote MCP
+
+`loof mcp` keeps using local stdio. The owner can run `loof mcp serve --public-url https://notes.example.com` behind an HTTPS proxy. Review a browser request with `loof mcp inspect CODE`. Only run `loof mcp approve CODE` with explicit owner authorization for that connection. It grants read access to the whole vault, including full transcripts. Use `loof mcp connections` and `loof mcp revoke ID` to manage connections. See [remote setup](https://loofah.io/agents/mcp/#remote-mcp).
