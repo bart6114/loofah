@@ -19,6 +19,23 @@ const mocks = vi.hoisted(() => ({
   },
   save: vi.fn(),
 }));
+vi.mock("@hypr/plugin-local-stt", () => ({
+  commands: {
+    listSupportedModels: async () => ({
+      status: "ok",
+      data: [
+        { key: "soniqo-parakeet-streaming", supported_languages: ["en"] },
+        { key: "soniqo-parakeet-batch", supported_languages: ["en", "nl"] },
+        {
+          key: "soniqo-nemotron-3.5-streaming",
+          supported_languages: ["en", "nl"],
+        },
+        { key: "whisper-large-v3", supported_languages: ["en", "nl"] },
+        { key: "QuantizedSmallEn", supported_languages: ["en"] },
+      ],
+    }),
+  },
+}));
 vi.mock("~/shared/config", () => ({ useConfigValues: () => mocks.config }));
 vi.mock("~/settings/queries", () => ({ setSettingValues: mocks.save }));
 
@@ -135,4 +152,16 @@ test("English-only Whisper allows English live but falls back for Dutch", () => 
   mocks.config.meeting_languages = ["nl"];
   view.rerender();
   expect(radio("While recording").disabled).toBe(true);
+});
+
+test("uses the catalog to check live availability for multilingual models", async () => {
+  mocks.config.current_stt_model = "soniqo-nemotron-3.5-streaming";
+  mocks.config.meeting_languages = ["nl-BE", "sw"];
+  const view = renderTiming();
+  await waitFor(() => expect(radio("While recording").disabled).toBe(true));
+  expect(screen.queryByText(/This model supports English only/)).toBeNull();
+  mocks.config.meeting_languages = ["nl-BE", "en"];
+  view.rerender();
+  expect(radio("While recording").disabled).toBe(false);
+  expect(mocks.save).not.toHaveBeenCalled();
 });

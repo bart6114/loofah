@@ -6,6 +6,7 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use owhisper_interface::batch_sse::BatchSseMessage;
+use tokio::io::AsyncWriteExt;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 use tower::ServiceExt;
 use transcribe_whisper_local::TranscribeService;
@@ -148,7 +149,8 @@ async fn real_websocket_finalizes_and_recovers_from_cancellation() {
             .await
             .unwrap();
         tokio::time::sleep(Duration::from_millis(100)).await;
-        drop(cancelled);
+        // Disconnect without a close frame, but keep the read half to await worker teardown.
+        cancelled.get_mut().shutdown().await.unwrap();
         tokio::time::timeout(Duration::from_secs(15), async {
             let (mut replacement, _) = connect_async(&url).await.unwrap();
             replacement
@@ -169,8 +171,18 @@ async fn real_websocket_finalizes_and_recovers_from_cancellation() {
         })
         .await
         .expect("cancelled connection blocked its replacement");
+        tokio::time::timeout(Duration::from_secs(30), async {
+            while let Some(Ok(message)) = cancelled.next().await {
+                if message.is_close() {
+                    break;
+                }
+            }
+        })
+        .await
+        .expect("cancelled worker did not release its session");
     })
     .await;
     server.abort();
+    let _ = server.await;
     result.expect("live transcription stalled");
 }

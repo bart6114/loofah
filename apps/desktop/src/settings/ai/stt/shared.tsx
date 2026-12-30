@@ -33,9 +33,9 @@ export function formatModelSize(sizeBytes?: number | null) {
     return null;
   }
 
-  const unit = sizeBytes >= 1024 * 1024 * 1024 ? "GB" : "MB";
+  const unit = sizeBytes >= 1_000_000_000 ? "GB" : "MB";
   const value =
-    unit === "GB" ? sizeBytes / 1024 / 1024 / 1024 : sizeBytes / 1024 / 1024;
+    unit === "GB" ? sizeBytes / 1_000_000_000 : sizeBytes / 1_000_000;
 
   return `~${value.toLocaleString(undefined, {
     maximumFractionDigits: value >= 10 ? 0 : 1,

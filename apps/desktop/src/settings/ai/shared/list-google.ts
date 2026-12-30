@@ -66,7 +66,7 @@ export async function listGoogleModels(
   };
 
   return pipe(
-    fetchJson(`${baseUrl}/models`, { "x-goog-api-key": apiKey }),
+    fetchJson(`${baseUrl}/models?pageSize=1000`, { "x-goog-api-key": apiKey }),
     Effect.andThen((json) => Schema.decodeUnknown(GoogleModelSchema)(json)),
     Effect.map(({ models }) => {
       const result = partition(models, getIgnoreReasons, extractModelId);

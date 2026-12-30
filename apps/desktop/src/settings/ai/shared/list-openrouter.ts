@@ -94,6 +94,10 @@ const getIgnoreReasons = (
   if (!supportsTextInput(model)) {
     reasons.push("no_text_input");
   }
+  const outputs = model.architecture?.output_modalities;
+  if (model.id.endsWith(":batch") || (outputs && !outputs.includes("text"))) {
+    reasons.push("no_completion");
+  }
   if (!supportsToolUse(model)) {
     reasons.push("no_tool");
   }

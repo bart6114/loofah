@@ -21,13 +21,6 @@ import {
   type LocalModel,
 } from "@hypr/plugin-local-stt";
 import { commands as openerCommands } from "@hypr/plugin-opener2";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@hypr/ui/components/ui/select";
 import { sonnerToast } from "@hypr/ui/components/ui/toast";
 import {
   Tooltip,
@@ -71,9 +64,11 @@ import {
   isRealtimeLocalModel,
   isSupportedLanguagesBatch,
   isSupportedLanguagesLive,
-  isSupportedLocalSttModel,
 } from "~/stt/capabilities";
-import { getPreferredProviderModel } from "~/stt/model-selection";
+import {
+  matchesSttModel,
+  unsupportedMeetingLanguages,
+} from "~/stt/model-selection";
 
 export function SelectProviderAndModel({
   showAlerts = true,
@@ -116,15 +111,13 @@ export function SelectProviderAndModel({
         )
       : null;
   const effectiveSelection = defaultSelection ?? visibleSelection;
-  const displayedModel = getPreferredProviderModel(
-    effectiveSelection.model,
-    models,
-    {
-      keepUnavailableSavedModel: true,
-    },
+  const selectedModel = models.find((model) =>
+    matchesSttModel(model.id, effectiveSelection.model),
   );
-  const selectedModel = models.find((model) => model.id === displayedModel);
-  const primaryModel = selectedModel ?? models[0];
+  const primaryModel =
+    selectedModel ??
+    models.find((model) => !model.unsupported.length) ??
+    models[0];
   const downloadInfo = activeDownloads.find(
     (download) => download.model === primaryModel?.id,
   );
@@ -136,15 +129,15 @@ export function SelectProviderAndModel({
     !!primaryModel &&
     !primaryModel.isDownloaded &&
     (!!downloadInfo ||
-      queuedDownloads.includes(primaryModel.id as LocalModel) ||
+      queuedDownloads.includes(primaryModel.id) ||
       downloadingQuery.data === true);
   const hasError = !!selectedModel?.isDownloaded && health.status === "error";
   const handleModelChange = (model: string) => {
     setSelection({ current_stt_provider: "fmtr", current_stt_model: model });
   };
-  const downloadModel = (model: string) => {
+  const downloadModel = (model: LocalModel) => {
     handleModelChange(model);
-    startDownload(model as LocalModel);
+    startDownload(model);
   };
 
   return (
@@ -178,7 +171,15 @@ export function SelectProviderAndModel({
         ) : primaryModel ? (
           <>
             <ModelSelectedValue model={primaryModel} />
-            {primaryModel.isDownloaded ? (
+            {primaryModel.isDownloaded && !selectedModel ? (
+              <button
+                type="button"
+                className="bg-primary text-primary-foreground w-fit rounded-full px-4 py-2 text-sm font-medium"
+                onClick={() => handleModelChange(primaryModel.id)}
+              >
+                <Trans>Choose a model</Trans>
+              </button>
+            ) : primaryModel.isDownloaded ? (
               <p role="status" className="flex items-center gap-2 text-sm">
                 {hasError ? (
                   <AlertTriangle className="size-4 shrink-0" />
@@ -191,7 +192,8 @@ export function SelectProviderAndModel({
                   health.message
                 ) : health.status === "pending" ? (
                   <Trans>Starting transcription…</Trans>
-                ) : health.status === "success" ? (
+                ) : health.status === "success" &&
+                  !primaryModel.unsupported.length ? (
                   <Trans>Downloaded and ready</Trans>
                 ) : (
                   <Trans>Model downloaded</Trans>
@@ -255,30 +257,20 @@ export function SelectProviderAndModel({
                 when to transcribe below.
               </Trans>
             </p>
-            <Select
-              value={displayedModel || ""}
-              onValueChange={handleModelChange}
+            <ul
+              aria-label={t`Transcription model`}
+              className="flex flex-col gap-1"
             >
-              <SelectTrigger
-                aria-label={t`Transcription model`}
-                className="bg-card text-left shadow-none focus:ring-0"
-              >
-                <SelectValue placeholder={t`Choose a model`}>
-                  {selectedModel ? (
-                    <ModelSelectedValue model={selectedModel} />
-                  ) : undefined}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                {models.map((model) => (
-                  <ModelSelectItem
-                    key={model.id}
-                    model={model}
-                    onDownload={() => downloadModel(model.id)}
-                  />
-                ))}
-              </SelectContent>
-            </Select>
+              {models.map((model) => (
+                <ModelSelectItem
+                  key={model.id}
+                  model={model}
+                  selected={model === selectedModel}
+                  onSelect={() => handleModelChange(model.id)}
+                  onDownload={() => downloadModel(model.id)}
+                />
+              ))}
+            </ul>
           </div>
         </details>
       )}
@@ -477,8 +469,9 @@ function useTranscriptionLanguageWarning() {
       ...languages,
     ].join(":"),
     model:
-      supportedModels.data?.find((model) => model.key === selectedSttModel)
-        ?.display_name ?? selectedSttModel,
+      supportedModels.data?.find((model) =>
+        matchesSttModel(model.key, selectedSttModel),
+      )?.display_name ?? selectedSttModel,
     unsupportedLanguages: languageSupportIssue.data.unsupportedLanguages,
     liveOnly: languageSupportIssue.data.liveOnly,
   };
@@ -496,10 +489,10 @@ function formatLanguageList(languages: string[]) {
 }
 
 type ModelEntry = {
-  id: string;
+  id: LocalModel;
   isDownloaded: boolean;
   displayName?: string;
-  isDeprecated?: boolean;
+  unsupported: string[];
   sizeBytes?: number | null;
   mode?: "realtime" | "batch";
 };
@@ -521,18 +514,12 @@ function useConfiguredMapping(): {
 
   const supportedModels = useQuery(sttModelQueries.supportedModels());
 
-  const localModels = supportedModels.data ?? [];
-  const selectableModels = localModels.filter(
-    (m) =>
-      m.model_type === "soniqo" ||
-      m.model_type === "onnx" ||
-      m.model_type === "whispercpp",
-  );
+  const { meeting_languages } = useConfigValues(["meeting_languages"] as const);
+  const languages = getTranscriptionLanguages(meeting_languages);
+  const selectableModels = supportedModels.data ?? [];
 
   const downloadedModels = useQueries({
-    queries: [
-      ...selectableModels.map((m) => sttModelQueries.isDownloaded(m.key)),
-    ],
+    queries: selectableModels.map((m) => sttModelQueries.isDownloaded(m.key)),
   });
 
   const models: ModelEntry[] = selectableModels.map((model, i) => ({
@@ -540,14 +527,15 @@ function useConfiguredMapping(): {
     isDownloaded: downloadedModels[i]?.data ?? false,
     displayName: model.display_name,
     sizeBytes: model.size_bytes,
-    mode: isRealtimeLocalModel(String(model.key)) ? "realtime" : "batch",
+    unsupported: unsupportedMeetingLanguages(
+      model.supported_languages,
+      languages,
+    ),
+    mode: isRealtimeLocalModel(model.key) ? "realtime" : "batch",
   }));
 
   return {
-    providers: { fmtr: { configured: true, models } } as Record<
-      ProviderId,
-      { configured: boolean; models: ModelEntry[] }
-    >,
+    providers: { fmtr: { configured: true, models } },
     isReady:
       isReady &&
       !supportedModels.isPending &&
@@ -557,118 +545,98 @@ function useConfiguredMapping(): {
 
 function ModelSelectItem({
   model,
+  selected,
+  onSelect,
   onDownload,
 }: {
   model: ModelEntry;
+  selected: boolean;
+  onSelect: () => void;
   onDownload: () => void;
 }) {
+  const { t } = useLingui();
   const { activeDownloads } = useNotifications();
   const { queuedDownloads } = useSttSettings();
   const downloadInfo = activeDownloads.find((d) => d.model === model.id);
   const isDownloading =
-    !!downloadInfo || queuedDownloads.includes(model.id as LocalModel);
-
-  const label = displayModelLabel(model.id, model.displayName);
-  const sizeLabel = formatModelSize(model.sizeBytes);
-  const showLocalActions = model.isDownloaded && isLocalModelId(model.id);
-  const isDeprecated = model.isDeprecated === true;
-  const content = (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      <LocalModelLabel model={model.id} label={label} className="min-w-0" />
-      <ModelModeBadge mode={model.mode} />
-      {!model.isDownloaded && sizeLabel && (
-        <span className="text-muted-foreground ml-auto shrink-0 font-mono text-[11px]">
-          {sizeLabel}
-        </span>
-      )}
-    </div>
-  );
-
-  if (model.isDownloaded) {
-    return (
-      <div className="group/model-row relative overflow-hidden rounded-full">
-        <SelectItem
-          key={model.id}
-          value={model.id}
-          className={cn([
-            "group-hover/model-row:bg-accent group-hover/model-row:text-accent-foreground",
-            showLocalActions && "pr-20",
-            isDeprecated && "text-muted-foreground focus:text-muted-foreground",
-          ])}
-        >
-          {content}
-        </SelectItem>
-        {showLocalActions && (
-          <LocalModelDropdownActions model={model.id as LocalModel} />
-        )}
-      </div>
-    );
-  }
-
-  const handleAction = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (isDownloading) {
-      return;
-    }
-    onDownload();
-  };
+    !model.isDownloaded &&
+    (!!downloadInfo || queuedDownloads.includes(model.id));
 
   return (
-    <div
+    <li
       className={cn([
-        "relative flex items-center justify-between",
-        "rounded-full px-2 py-1.5 text-sm outline-hidden",
-        "cursor-pointer select-none",
-        "hover:bg-accent hover:text-accent-foreground",
-        "group",
+        "flex items-center gap-1 rounded-xl px-2",
+        selected ? "bg-muted" : "hover:bg-accent focus-within:bg-accent",
       ])}
     >
-      <div className="text-muted-foreground min-w-0 flex-1">{content}</div>
-      {isDownloading ? (
-        <span
-          className={cn([
-            "rounded-full px-2 py-0.5 text-[11px] font-medium",
-            "flex items-center gap-1",
-            "from-muted to-accent text-muted-foreground bg-linear-to-t",
-          ])}
-        >
-          <Loader2 className="size-3 animate-spin" />
-          {downloadInfo ? (
-            <span>{Math.round(downloadInfo.progress)}%</span>
-          ) : (
-            <Trans>Starting</Trans>
-          )}
-        </span>
-      ) : (
-        <button
-          className={cn([
-            "rounded-full px-2 text-[11px] font-medium",
-            "transition-none duration-150",
-            "from-muted to-accent text-foreground bg-linear-to-t py-0.5 shadow-xs hover:shadow-md",
-          ])}
-          onClick={handleAction}
-        >
-          <Trans>Download</Trans>
-        </button>
-      )}
-    </div>
+      <button
+        type="button"
+        title={model.isDownloaded ? t`Choose a model` : undefined}
+        aria-pressed={model.isDownloaded ? selected : undefined}
+        disabled={isDownloading}
+        onClick={model.isDownloaded ? onSelect : onDownload}
+        className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 rounded-lg py-2 text-left text-sm disabled:cursor-wait"
+      >
+        <ModelSelectedValue model={model} />
+        {model.isDownloaded ? (
+          selected && <Check className="text-brand size-4" />
+        ) : isDownloading ? (
+          <span className="text-muted-foreground flex items-center gap-1 text-xs">
+            <Loader2 className="size-3 animate-spin" />
+            {downloadInfo ? (
+              <span>{Math.round(downloadInfo.progress)}%</span>
+            ) : (
+              <Trans>Starting</Trans>
+            )}
+          </span>
+        ) : (
+          <span className="flex shrink-0 items-center gap-2 text-xs">
+            <span className="text-muted-foreground tabular-nums">
+              {formatModelSize(model.sizeBytes)}
+            </span>
+            <span className="bg-card rounded-full border px-2 py-1 font-medium">
+              <Trans>Download</Trans>
+            </span>
+          </span>
+        )}
+      </button>
+      {model.isDownloaded && <LocalModelActions model={model.id} />}
+    </li>
   );
 }
 
-function ModelSelectedValue({ model }: { model: ModelEntry }) {
-  const isDeprecated = model.isDeprecated === true;
-
+function ModelSelectedValue({ model: entry }: { model: ModelEntry }) {
+  const { i18n, t } = useLingui();
+  const model = displayModelLabel(entry.id, entry.displayName);
+  const unsupportedLanguages = entry.unsupported.map((language) =>
+    getBaseLanguageDisplayName(language, i18n.locale),
+  );
+  const warning = unsupportedLanguages.length
+    ? t`${model} can't transcribe ${formatLanguageList(unsupportedLanguages)}. Try another model or change your spoken languages.`
+    : null;
   return (
-    <div className="flex max-w-full min-w-0 items-center gap-2">
+    <span className="flex min-w-0 flex-wrap items-center gap-2">
       <LocalModelLabel
-        model={model.id}
-        label={displayModelLabel(model.id, model.displayName)}
-        className={cn(["min-w-0", isDeprecated && "opacity-60"])}
-        labelClassName={cn([isDeprecated && "text-muted-foreground"])}
+        model={entry.id}
+        label={model}
+        title={model}
+        labelClassName="whitespace-normal"
       />
-      <ModelModeBadge mode={model.mode} />
-    </div>
+      {warning ? (
+        <span
+          className="flex items-center gap-1 text-xs text-amber-800 dark:text-amber-200"
+          title={warning}
+        >
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+          <span aria-hidden="true">
+            {formatLanguageList(unsupportedLanguages)}
+          </span>
+          <span className="sr-only">{warning}</span>
+        </span>
+      ) : (
+        <ModelModeBadge mode={entry.mode} />
+      )}
+    </span>
   );
 }
 
@@ -686,7 +654,7 @@ function ModelModeBadge({ mode }: { mode?: ModelEntry["mode"] }) {
           className={cn([
             "shrink-0 cursor-help rounded-md px-1.5 py-0.5 text-[11px] font-medium",
             isRealtime
-              ? "bg-recording/10 text-recording"
+              ? "bg-recording/10 text-red-800 dark:text-red-300"
               : "bg-muted text-muted-foreground",
           ])}
         >
@@ -706,18 +674,9 @@ function ModelModeBadge({ mode }: { mode?: ModelEntry["mode"] }) {
   );
 }
 
-function isLocalModelId(model: string): model is LocalModel {
-  return isSupportedLocalSttModel(model);
-}
-
-function LocalModelDropdownActions({ model }: { model: LocalModel }) {
+function LocalModelActions({ model }: { model: LocalModel }) {
   const { t } = useLingui();
   const queryClient = useQueryClient();
-
-  const stopSelect = (event: React.SyntheticEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-  };
 
   const handleOpen = () => {
     const resultPromise =
@@ -751,15 +710,7 @@ function LocalModelDropdownActions({ model }: { model: LocalModel }) {
   };
 
   return (
-    <div
-      className={cn([
-        "absolute top-0 right-0 bottom-0 z-10 flex items-center justify-end gap-1 rounded-r-full pl-6",
-        "pointer-events-none opacity-0 transition-opacity duration-150",
-        "group-hover/model-row:pointer-events-auto group-hover/model-row:opacity-100",
-        "group-focus-within/model-row:pointer-events-auto group-focus-within/model-row:opacity-100",
-        deleteModel.isPending && "pointer-events-auto opacity-100",
-      ])}
-    >
+    <div className="flex shrink-0 items-center gap-1">
       <button
         type="button"
         aria-label={
@@ -771,11 +722,7 @@ function LocalModelDropdownActions({ model }: { model: LocalModel }) {
           "flex size-6 items-center justify-center rounded-full",
           "text-muted-foreground hover:text-foreground",
         ])}
-        onPointerDown={stopSelect}
-        onClick={(event) => {
-          stopSelect(event);
-          handleOpen();
-        }}
+        onClick={handleOpen}
       >
         <FolderOpen className="size-3.5" />
       </button>
@@ -788,11 +735,7 @@ function LocalModelDropdownActions({ model }: { model: LocalModel }) {
           "text-destructive hover:text-destructive/80",
           "disabled:opacity-70",
         ])}
-        onPointerDown={stopSelect}
-        onClick={(event) => {
-          stopSelect(event);
-          handleDelete();
-        }}
+        onClick={handleDelete}
       >
         {deleteModel.isPending ? (
           <Loader2 className="size-3.5 animate-spin" />

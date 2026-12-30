@@ -37,12 +37,6 @@ interface NotificationState {
 
 const NotificationContext = createContext<NotificationState | null>(null);
 
-const MODEL_DISPLAY_NAMES: Partial<Record<LocalModel, string>> = {
-  "whisper-large-v3": "Whisper Large V3",
-  QuantizedTinyEn: "Whisper Tiny (English)",
-  QuantizedSmallEn: "Whisper Small (English)",
-};
-
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const {
@@ -75,6 +69,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [activeDownloads, setActiveDownloads] = useState<
     Map<LocalModel, number>
   >(new Map());
+
+  const { data: models } = useQuery({
+    ...localSttQueries.supportedModels(),
+    enabled: activeDownloads.size > 0,
+  });
 
   useEffect(() => {
     const unlisten = localSttEvents.downloadProgressPayload.listen((event) => {
@@ -122,7 +121,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       activeDownloads.entries(),
     ).map(([model, progress]) => ({
       model,
-      displayName: MODEL_DISPLAY_NAMES[model] ?? model,
+      displayName:
+        models?.find((entry) => entry.key === model)?.display_name ?? model,
       progress,
     }));
 
@@ -149,6 +149,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     hasConfigBanner,
     hasActiveEnhancement,
     activeDownloads,
+    models,
     isAiTab,
     localSttStatus,
     isLocalSttModel,

@@ -118,15 +118,31 @@ async fn installed_codex() -> Result<PathBuf, ChatgptError> {
     Err(codex_missing())
 }
 
-fn supported_codex_version(output: &str) -> bool {
-    let Some(version) = output.trim().strip_prefix("codex-cli ") else {
-        return false;
-    };
-    let parts: Vec<_> = version.split('.').map(str::parse::<u64>).collect();
-    matches!(parts.as_slice(), [Ok(major), Ok(minor), Ok(patch)] if (*major, *minor, *patch) >= (0, 153, 4))
+fn parse_version(version: &str) -> Option<[u64; 3]> {
+    let mut parts = version.split('.');
+    let result = [
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    ];
+    parts.next().is_none().then_some(result)
 }
 
-async fn check_codex_version(binary: &std::path::Path) -> Result<(), ChatgptError> {
+fn supported_codex_version(output: &str) -> Option<[u64; 3]> {
+    parse_version(output.trim().strip_prefix("codex-cli ")?)
+        .filter(|version| *version >= [0, 153, 4])
+}
+
+// A custom catalog can make model/list return models newer than the running CLI.
+fn selectable_model(model: &Value, version: [u64; 3]) -> bool {
+    model["visibility"] == "list"
+        && model["minimal_client_version"]
+            .as_str()
+            .and_then(parse_version)
+            .is_some_and(|minimum| version >= minimum)
+}
+
+async fn check_codex_version(binary: &std::path::Path) -> Result<[u64; 3], ChatgptError> {
     let incompatible = || {
         failure(
             "runtime_incompatible",
@@ -146,12 +162,10 @@ async fn check_codex_version(binary: &std::path::Path) -> Result<(), ChatgptErro
     .await
     .map_err(|_| incompatible())?
     .map_err(|_| incompatible())?;
-    if output.status.success() && supported_codex_version(&String::from_utf8_lossy(&output.stdout))
-    {
-        Ok(())
-    } else {
-        Err(incompatible())
+    if !output.status.success() {
+        return Err(incompatible());
     }
+    supported_codex_version(&String::from_utf8_lossy(&output.stdout)).ok_or_else(incompatible)
 }
 
 fn codex_path(binary: &std::path::Path) -> std::ffi::OsString {
@@ -290,7 +304,7 @@ impl ChatgptState {
             return Ok(client.clone());
         }
         let binary = installed_codex().await?;
-        check_codex_version(&binary).await?;
+        let version = check_codex_version(&binary).await?;
         let catalog = if cfg!(debug_assertions) {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("resources")
@@ -314,7 +328,7 @@ impl ChatgptState {
             .app_local_data_dir()
             .map_err(|_| runtime_error())?
             .join("chatgpt");
-        let client = Client::start(binary, catalog, home).await?;
+        let client = Client::start(binary, version, catalog, home).await?;
         *slot = Some(client.clone());
         Ok(client)
     }
@@ -472,6 +486,7 @@ fn mismatched_setting(catalog: &std::path::Path, effective: &Value) -> Option<St
 impl Client {
     async fn start(
         binary: PathBuf,
+        version: [u64; 3],
         catalog: PathBuf,
         home: PathBuf,
     ) -> Result<Arc<Self>, ChatgptError> {
@@ -489,11 +504,16 @@ impl Client {
                 || model["shell_type"] != "disabled"
                 || model["experimental_supported_tools"] != json!([])
                 || model["tool_mode"] != "traditional"
+                || model["node_repl_disabled"] != true
+                || model["supports_search_tool"] != false
             {
                 return Err(failure(
                     "configuration",
                     "The bundled ChatGPT model configuration is invalid. Reinstall Loofah.",
                 ));
+            }
+            if !selectable_model(model, version) {
+                continue;
             }
             allowed_models.push(
                 model["slug"]
@@ -1130,6 +1150,16 @@ mod tests {
     }
 
     #[test]
+    fn catalog_respects_visibility_and_installed_cli_version() {
+        let model = json!({"visibility":"list", "minimal_client_version":"0.177.0"});
+        assert!(!selectable_model(&model, [0, 166, 0]));
+        assert!(selectable_model(&model, [0, 177, 0]));
+        assert!(selectable_model(&model, [0, 180, 0]));
+        let hidden = json!({"visibility":"hide", "minimal_client_version":"0.153.0"});
+        assert!(!selectable_model(&hidden, [0, 180, 0]));
+    }
+
+    #[test]
     fn version_check_rejects_old_prerelease_and_unrecognized_binaries() {
         for output in [
             "codex-cli 0.153.4\n",
@@ -1137,7 +1167,7 @@ mod tests {
             "codex-cli 0.155.1",
             "codex-cli 1.0.0",
         ] {
-            assert!(supported_codex_version(output));
+            assert!(supported_codex_version(output).is_some());
         }
         for output in [
             "codex-cli 0.153.0",
@@ -1148,7 +1178,7 @@ mod tests {
             "some-other-codex 1.0.0",
             "",
         ] {
-            assert!(!supported_codex_version(output));
+            assert!(supported_codex_version(output).is_none());
         }
     }
 
@@ -1213,7 +1243,7 @@ mod tests {
     #[ignore = "requires a locally installed Codex CLI and prepared model catalog"]
     async fn installed_cli_initializes_and_starts_login_with_isolated_summary_configuration() {
         let binary = installed_codex().await.unwrap();
-        check_codex_version(&binary).await.unwrap();
+        let version = check_codex_version(&binary).await.unwrap();
         let home = tempfile::tempdir().unwrap();
         let catalog = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("resources")
@@ -1223,11 +1253,34 @@ mod tests {
         std::fs::create_dir_all(&resources).unwrap();
         std::fs::copy(catalog, resources.join("models.json")).unwrap();
         let catalog = resources.canonicalize().unwrap().join("models.json");
-        let client = Client::start(binary, catalog, home.path().to_path_buf())
+        let client = Client::start(binary, version, catalog, home.path().to_path_buf())
             .await
             .unwrap();
         assert!(client.alive.load(Ordering::SeqCst));
         assert!(client.account().await.unwrap().is_none());
+        let models = client
+            .request("model/list", json!({"includeHidden":false}))
+            .await
+            .unwrap();
+        for (id, minimum) in [
+            ("gpt-6.3-astra", [0, 177, 0]),
+            ("gpt-6.2-sol", [0, 166, 0]),
+            ("gpt-6.1-terra", [0, 153, 0]),
+        ] {
+            assert_eq!(
+                client.allowed_models.iter().any(|model| model == id),
+                version >= minimum
+            );
+            if version >= minimum {
+                assert!(
+                    models["data"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|model| model["model"] == id)
+                );
+            }
+        }
         let login = client
             .request("account/login/start", json!({"type":"chatgpt"}))
             .await

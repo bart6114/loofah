@@ -51,6 +51,14 @@ const commonIgnoreKeywords = [
 ] as const;
 
 const modelPriorityPatterns = [
+  /(?:^|\/)gpt-([6-9]|\d{2,})(?:\.(\d+))?(?:-|$)/,
+  /(?:^|\/)claude-(?:opus|sonnet|haiku|fable)-([5-9]|\d{2,})[.-](\d+)(?:-|$)/,
+  /(?:^|\/)gemini-helium$/,
+  /(?:^|\/)gemini-([4-9]|\d{2,})(?:\.(\d+))?(?:-|$)/,
+  /(?:^|\/)mistral-([5-9]|\d{2,})(?:\.(\d+))?(?:-|$)/,
+  /(?:^|\/)mistral-large-4\b/,
+  /(?:^|\/)gpt-5\.([6-9]|\d{2,})(?:-|$)/,
+  /(?:^|\/)gemini-3\.([6-9]|\d{2,})(?:-|$)/,
   /(?:^|\/)gpt-5\.5-pro$/,
   /(?:^|\/)gpt-5\.5$/,
   /(?:^|\/)(?:chat-latest|gpt-chat-latest)$/,
@@ -108,8 +116,9 @@ export const isNonChatModel = (id: string): boolean => {
   if (/^gpt-4o-/.test(name)) return true;
   if (/^gpt-4\.1/.test(name)) return true;
   if (name.startsWith("ft:") || lowerId.startsWith("ft:")) return true;
-  if (/^gemma/.test(name)) return true;
-  if (/^nano-banana/.test(name)) return true;
+  if (/^gemma/.test(name) && !/^gemma-4-.*-it\b/.test(name)) return true;
+  if (/^(?:gemini-)?nano-banana|^gemini-(?:live|omni)-/.test(name)) return true;
+  if (/^gpt-.*-cyber$/.test(name)) return true;
 
   return false;
 };
@@ -150,21 +159,30 @@ export const isOldModel = (id: string): boolean => {
 };
 
 export const sortModelsByRecency = (models: string[]): string[] => {
-  const priority = (model: string) => {
-    const normalized = model.toLowerCase();
-    const index = modelPriorityPatterns.findIndex((pattern) =>
-      pattern.test(normalized),
-    );
-    return index === -1 ? modelPriorityPatterns.length : index;
-  };
-
-  return [...models].sort((a, b) => {
-    const priorityDelta = priority(a) - priority(b);
-    if (priorityDelta !== 0) {
-      return priorityDelta;
-    }
-    return a.localeCompare(b);
-  });
+  return models
+    .map((model) => {
+      const normalized = model.toLowerCase();
+      for (const [index, pattern] of modelPriorityPatterns.entries()) {
+        const match = pattern.exec(normalized);
+        if (match) {
+          return {
+            model,
+            index,
+            major: Number(match[1] ?? 0),
+            minor: Number(match[2] ?? 0),
+          };
+        }
+      }
+      return { model, index: modelPriorityPatterns.length, major: 0, minor: 0 };
+    })
+    .sort(
+      (a, b) =>
+        a.index - b.index ||
+        b.major - a.major ||
+        b.minor - a.minor ||
+        a.model.localeCompare(b.model),
+    )
+    .map(({ model }) => model);
 };
 
 const hasMetadata = (metadata: ModelMetadata | undefined): boolean => {

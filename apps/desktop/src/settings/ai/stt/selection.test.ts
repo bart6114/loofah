@@ -25,6 +25,21 @@ describe("getPreferredProviderModel", () => {
     ).toBe("soniqo-parakeet-batch");
   });
 
+  test("defaults to a compatible download without changing an explicit choice", () => {
+    const models = [
+      { id: "QuantizedMediumEn", isDownloaded: true, unsupported: ["nl"] },
+      { id: "QuantizedSmall", isDownloaded: false, unsupported: [] },
+      { id: "QuantizedMedium", isDownloaded: true, unsupported: [] },
+    ];
+    expect(getPreferredProviderModel(undefined, models)).toBe(
+      "QuantizedMedium",
+    );
+    expect(getPreferredProviderModel("QuantizedMediumEn", models)).toBe(
+      "QuantizedMediumEn",
+    );
+    expect(getPreferredProviderModel(undefined, models.slice(0, 2))).toBe("");
+  });
+
   test("falls back to the first available model when none is remembered", () => {
     expect(
       getPreferredProviderModel(undefined, [

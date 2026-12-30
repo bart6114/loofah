@@ -3,11 +3,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const version = "0.160.0";
+const version = "0.180.0";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const resources = path.join(root, "resources/codex");
 const catalogHash =
-  "fd219bd9f061278275f528939f82f54d2eb97df4b25c23b022adbe48813d920b";
+  "46a084eb29fd60c0c70794695f30cf0a427f02622e5c5888001bd010de64d8cb";
 const source = `https://raw.githubusercontent.com/openai/codex/rust-v${version}`;
 
 async function download(url, sha256) {
@@ -45,6 +45,7 @@ for (const model of catalog.models) {
     shell_type: "disabled",
     experimental_supported_tools: [],
     tool_mode: "traditional",
+    node_repl_disabled: true,
     supports_search_tool: false,
     include_skills_usage_instructions: false,
     include_apps_usage_instructions: false,

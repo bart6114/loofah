@@ -129,7 +129,7 @@ export type ServerType = "internal"
 export type SoniqoModel = "onnx-parakeet-streaming" | "onnx-parakeet-batch" | "soniqo-parakeet-streaming" | "soniqo-parakeet-batch" | "soniqo-nemotron-3.5-streaming" | "soniqo-omnilingual" | "soniqo-cohere-transcribe-2-nano"
 export type SttModelInfo = { key: LocalModel; display_name: string; description: string; size_bytes: number | null; model_type: SttModelType; supported_languages: string[] | null }
 export type SttModelType = "soniqo" | "onnx" | "whispercpp"
-export type WhisperModel = "whisper-large-v3" | "QuantizedTiny" | "QuantizedTinyEn" | "QuantizedBase" | "QuantizedBaseEn" | "QuantizedSmall" | "QuantizedSmallEn" | "QuantizedLargeTurbo"
+export type WhisperModel = "whisper-large-v3" | "QuantizedTiny" | "QuantizedTinyEn" | "QuantizedBase" | "QuantizedBaseEn" | "QuantizedSmall" | "QuantizedSmallEn" | "QuantizedMedium" | "QuantizedMediumEn" | "QuantizedLargeTurbo"
 
 /** tauri-specta globals **/
 

@@ -1,8 +1,10 @@
 import { Trans } from "@lingui/react/macro";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 
 import { cn } from "@hypr/utils";
+
+import { sttModelQueries } from "./shared";
 
 import { setSettingValues } from "~/settings/queries";
 import { useConfigValues } from "~/shared/config";
@@ -12,6 +14,10 @@ import {
   isFmtrLocalSttModel,
   isRealtimeLocalModel,
 } from "~/stt/capabilities";
+import {
+  matchesSttModel,
+  unsupportedMeetingLanguages,
+} from "~/stt/model-selection";
 
 export function TranscriptionTiming() {
   const config = useConfigValues([
@@ -27,12 +33,20 @@ export function TranscriptionTiming() {
     config.current_stt_provider,
     config.current_stt_model,
   );
-  const liveModel =
-    configured && isRealtimeLocalModel(config.current_stt_model);
-  const canStream =
-    configured &&
+  const models = useQuery(sttModelQueries.supportedModels());
+  const selected = models.data?.find((model) =>
+    matchesSttModel(model.key, config.current_stt_model),
+  );
+  const available = configured && (!models.data || !!selected);
+  const liveModel = available && isRealtimeLocalModel(config.current_stt_model);
+  const supportsMode =
+    available &&
     getOnDeviceTranscriptionMode(config.current_stt_model, languages) ===
       "live";
+  const canStream =
+    supportsMode &&
+    !unsupportedMeetingLanguages(selected?.supported_languages, languages)
+      .length;
   const timing =
     liveModel && config.transcription_timing !== "batch" ? "live" : "batch";
 
@@ -73,7 +87,7 @@ export function TranscriptionTiming() {
             value={option.value}
             checked={timing === option.value}
             disabled={option.disabled}
-            aria-describedby={`${groupId}-${option.value}${option.disabled ? ` ${groupId}-unavailable` : ""}`}
+            aria-describedby={`${groupId}-${option.value}${option.disabled && !supportsMode ? ` ${groupId}-unavailable` : ""}`}
             onChange={() => save.mutate({ transcription_timing: option.value })}
             onClick={() => {
               // A batch-only model checks batch without changing the saved preference.
@@ -97,12 +111,12 @@ export function TranscriptionTiming() {
           </span>
         </label>
       ))}
-      {!canStream && (
+      {!supportsMode && (
         <p
           id={`${groupId}-unavailable`}
           className="text-muted-foreground text-xs"
         >
-          {!configured ? (
+          {!available ? (
             <Trans>
               Select a transcription model to check live availability.
             </Trans>

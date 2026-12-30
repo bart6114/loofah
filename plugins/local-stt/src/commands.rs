@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(
             whisper_count,
             if supported_platform && cfg!(feature = "whisper-cpp") {
-                6
+                8
             } else {
                 0
             }

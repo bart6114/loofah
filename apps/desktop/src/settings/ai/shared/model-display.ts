@@ -1,9 +1,16 @@
 const MODEL_NAME_OVERRIDES: Record<string, string> = {
   "chat-latest": "Chat Latest",
   "gpt-chat-latest": "GPT Chat Latest",
-  "claude-sonnet-latest": "Claude Sonnet 5",
-  "claude-sonnet-5": "Claude Sonnet 5",
+  "deepseek-v4.1-flash-1214": "DeepSeek V4.1 Flash",
 };
+
+export function matchesModelSearch(value: string, search: string) {
+  const lower = value.toLowerCase();
+  return search
+    .toLowerCase()
+    .split(/\s+/)
+    .every((part) => lower.includes(part));
+}
 
 export function displayLlmModelId(_providerId: string, model: string): string {
   const modelId = lastModelPathSegment(model);
@@ -99,7 +106,6 @@ function formatVersion(value: string) {
     .replace(/-/g, " ")
     .replace(/\b(\d+) (\d+)\b/g, "$1.$2")
     .split(" ")
-    .filter((part) => part !== "latest")
     .map(formatToken)
     .join(" ");
 }
@@ -113,7 +119,7 @@ function formatToken(token: string) {
     return token;
   }
 
-  const upperTokens = new Set(["api", "oss", "vl", "llm", "ai"]);
+  const upperTokens = new Set(["api", "oss", "vl", "llm", "ai", "glm"]);
   if (upperTokens.has(token)) {
     return token.toUpperCase();
   }

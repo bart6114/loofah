@@ -1,26 +1,22 @@
 pub use hypr_local_model::{LocalModel, SoniqoModel, WhisperModel};
 
-#[cfg(not(target_os = "windows"))]
 pub static SUPPORTED_MODELS: &[LocalModel] = &[
+    #[cfg(not(target_os = "windows"))]
     LocalModel::Soniqo(SoniqoModel::ParakeetStreaming),
+    #[cfg(not(target_os = "windows"))]
     LocalModel::Soniqo(SoniqoModel::ParakeetBatch),
+    #[cfg(target_os = "windows")]
+    LocalModel::Soniqo(SoniqoModel::OnnxParakeetStreaming),
+    #[cfg(target_os = "windows")]
+    LocalModel::Soniqo(SoniqoModel::OnnxParakeetBatch),
+    #[cfg(not(target_os = "windows"))]
     LocalModel::Soniqo(SoniqoModel::NemotronStreaming),
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     LocalModel::Soniqo(SoniqoModel::CohereNano),
     LocalModel::Whisper(WhisperModel::LargeV3),
     LocalModel::Whisper(WhisperModel::QuantizedLargeTurbo),
-    LocalModel::Whisper(WhisperModel::QuantizedSmall),
-    LocalModel::Whisper(WhisperModel::QuantizedSmallEn),
-    LocalModel::Whisper(WhisperModel::QuantizedBase),
-    LocalModel::Whisper(WhisperModel::QuantizedBaseEn),
-];
-
-#[cfg(target_os = "windows")]
-pub static SUPPORTED_MODELS: &[LocalModel] = &[
-    LocalModel::Soniqo(SoniqoModel::OnnxParakeetStreaming),
-    LocalModel::Soniqo(SoniqoModel::OnnxParakeetBatch),
-    LocalModel::Whisper(WhisperModel::LargeV3),
-    LocalModel::Whisper(WhisperModel::QuantizedLargeTurbo),
+    LocalModel::Whisper(WhisperModel::QuantizedMedium),
+    LocalModel::Whisper(WhisperModel::QuantizedMediumEn),
     LocalModel::Whisper(WhisperModel::QuantizedSmall),
     LocalModel::Whisper(WhisperModel::QuantizedSmallEn),
     LocalModel::Whisper(WhisperModel::QuantizedBase),
@@ -87,7 +83,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn whisper_catalog_has_six_models_with_consistent_language_metadata() {
+    fn whisper_catalog_has_eight_models_with_consistent_language_metadata() {
         let models = SUPPORTED_MODELS
             .iter()
             .filter_map(|model| match model {
@@ -95,7 +91,7 @@ mod tests {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        assert_eq!(models.len(), 6);
+        assert_eq!(models.len(), 8);
         for (model, value) in models {
             let info = stt_model_info(model);
             assert!(matches!(info.model_type, SttModelType::Whispercpp));
@@ -104,7 +100,9 @@ mod tests {
             let languages = info.supported_languages.unwrap();
             if matches!(
                 value,
-                WhisperModel::QuantizedBaseEn | WhisperModel::QuantizedSmallEn
+                WhisperModel::QuantizedBaseEn
+                    | WhisperModel::QuantizedSmallEn
+                    | WhisperModel::QuantizedMediumEn
             ) {
                 assert_eq!(languages, ["en"]);
             } else {

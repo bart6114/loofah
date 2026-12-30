@@ -84,6 +84,8 @@ impl LocalModel {
             LocalModel::Whisper(WhisperModel::QuantizedBaseEn),
             LocalModel::Whisper(WhisperModel::QuantizedSmall),
             LocalModel::Whisper(WhisperModel::QuantizedSmallEn),
+            LocalModel::Whisper(WhisperModel::QuantizedMedium),
+            LocalModel::Whisper(WhisperModel::QuantizedMediumEn),
             LocalModel::Whisper(WhisperModel::QuantizedLargeTurbo),
         ]);
 
@@ -117,6 +119,8 @@ impl LocalModel {
             LocalModel::Whisper(WhisperModel::QuantizedBaseEn) => "whisper-base-en",
             LocalModel::Whisper(WhisperModel::QuantizedSmall) => "whisper-small",
             LocalModel::Whisper(WhisperModel::QuantizedSmallEn) => "whisper-small-en",
+            LocalModel::Whisper(WhisperModel::QuantizedMedium) => "whisper-medium",
+            LocalModel::Whisper(WhisperModel::QuantizedMediumEn) => "whisper-medium-en",
             LocalModel::Whisper(WhisperModel::QuantizedLargeTurbo) => "whisper-large-turbo",
             LocalModel::Diarizer(model) => model.as_str(),
         }
@@ -169,7 +173,7 @@ impl DownloadableModel for LocalModel {
     fn download_url(&self) -> Option<String> {
         match self {
             LocalModel::Soniqo(_) | LocalModel::Diarizer(_) => None,
-            LocalModel::Whisper(model) => Some(model.model_url().to_string()),
+            LocalModel::Whisper(model) => Some(model.model_url()),
         }
     }
 

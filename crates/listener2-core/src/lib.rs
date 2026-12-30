@@ -220,6 +220,8 @@ mod tests {
             for (model, multilingual) in [
                 ("whisper-large-v3", true),
                 ("QuantizedLargeTurbo", true),
+                ("QuantizedMedium", true),
+                ("QuantizedMediumEn", false),
                 ("QuantizedSmall", true),
                 ("QuantizedSmallEn", false),
                 ("QuantizedBase", true),
