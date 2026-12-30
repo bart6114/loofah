@@ -126,7 +126,7 @@ export function LocalModelLabel({
   const icon = getLocalModelIcon(model);
 
   return (
-    <div
+    <span
       title={title}
       className={cn(["flex min-w-0 items-center gap-2", className])}
     >
@@ -155,6 +155,6 @@ export function LocalModelLabel({
         </span>
       ) : null}
       <span className={cn(["min-w-0 truncate", labelClassName])}>{label}</span>
-    </div>
+    </span>
   );
 }

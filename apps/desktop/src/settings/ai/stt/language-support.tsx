@@ -15,6 +15,10 @@ import {
   getTranscriptionLanguages,
   isFmtrLocalSttModel,
 } from "~/stt/capabilities";
+import {
+  matchesSttModel,
+  unsupportedMeetingLanguages,
+} from "~/stt/model-selection";
 
 export function TranscriptionModelLanguageSupport() {
   const { i18n } = useLingui();
@@ -29,16 +33,18 @@ export function TranscriptionModelLanguageSupport() {
   ) {
     return null;
   }
-  const selected = models.data?.find(
-    (model) => model.key === config.current_stt_model,
+  const selected = models.data?.find((model) =>
+    matchesSttModel(model.key, config.current_stt_model),
   );
   if (!selected?.supported_languages) return null;
 
   const supported = new Set(
     selected.supported_languages.map(getBaseLanguageCode),
   );
-  const unsupported = getTranscriptionLanguages(config.meeting_languages)
-    .filter((language) => !supported.has(getBaseLanguageCode(language)))
+  const unsupported = unsupportedMeetingLanguages(
+    selected.supported_languages,
+    getTranscriptionLanguages(config.meeting_languages),
+  )
     .map((language) => getBaseLanguageDisplayName(language, i18n.locale))
     .join(", ");
   const languages = [...supported]

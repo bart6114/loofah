@@ -201,11 +201,11 @@ impl SoniqoModel {
 
     pub const fn size_bytes(self) -> u64 {
         match self {
-            Self::ParakeetStreaming => 120 * 1024 * 1024,
+            Self::ParakeetStreaming => 118_097_523,
             Self::OnnxParakeetStreaming => 480708981,
             Self::OnnxParakeetBatch => 670479942,
-            Self::ParakeetBatch => 600 * 1024 * 1024,
-            Self::NemotronStreaming => 612_000_000,
+            Self::ParakeetBatch => 640_579_054,
+            Self::NemotronStreaming => 642_196_943,
             Self::CohereNano => 529_794_507,
             Self::Omnilingual => 300 * 1024 * 1024,
         }

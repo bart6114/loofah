@@ -8,19 +8,19 @@ Loofah transcribes meetings on your Mac. For AI meeting summaries, choose a loca
 Loofah has two separate model settings:
 
 - **Transcription** turns audio into text on your Mac.
-- **Intelligence** writes summaries and note titles. It can use a local model or a provider you configure with your own API key.
+- **Summaries** writes summaries and note titles. It can use a local model or a provider you configure with your own API key.
 
-Open **Settings → Transcription** or **Settings → Intelligence** to change the active model.
+Open **Settings → Transcription** or **Settings → Summaries** to change the active model.
 
 ## Transcription
 
-Transcription is on-device only. Download a model from **Settings → Transcription**, wait for it to finish, then select it under **Model being used**.
+Transcription is on-device only. In **Settings → Transcription**, set **Languages spoken in meetings**. Open **Choose another model** to compare download sizes and see which models support those languages. Select an installed model or choose **Download** to use a new one.
 
-On Apple Silicon Macs, **Cohere Transcribe 2 Nano** transcribes imports and finished recordings on-device. Download it in **Settings → Transcription** (about 505 MiB), then select it under **Model being used**. Nano uses your selected language or detects the language when several supported languages are selected. Loofah estimates word times for the verbatim transcript. Use the recording waveform to seek during playback.
+On Apple Silicon Macs, **Cohere Transcribe 2 Nano** transcribes imports and finished recordings on-device. The download is about 530 MB. Nano uses your selected language or detects the language when several supported languages are selected. Loofah estimates word times for the verbatim transcript. Use the recording waveform to seek during playback.
 
 A model marked **Live** can show text during a meeting. **Soniqo Parakeet Streaming** supports live English; **Nemotron 3.5 ASR (Multilingual)** supports live and after-recording transcription for 28 languages. Multilingual Whisper models also support live transcription. If your language selection is not supported live, the app falls back to transcription after the recording when the languages are supported in batch. Models marked **After recording** always wait until you stop.
 
-Configure the languages spoken in your meetings under **Settings → App → Language & Region**. See [Languages](/languages) for setup instructions and the supported language list for each bundled model.
+See [Languages](/languages) for setup instructions and the supported language list for each available model.
 
 A downloaded on-device Soniqo model, including Nemotron, also powers transcription from the terminal: `loof transcribe MEETING_ID` uses it without opening the app. The CLI never downloads models itself, so complete the download here first. See the [CLI reference](/reference/cli).
 
@@ -60,7 +60,7 @@ You can also run summaries locally with LM Studio or Ollama.
 
 ## Check your first local summary
 
-1. Keep your local server running and confirm its model is selected under **Settings → Intelligence**.
+1. Keep your local server running and confirm its model is selected under **Settings → Summaries**.
 2. [Record a short meeting](/quickstart) or [import a recording](/import-recordings) with enough conversation to summarize.
 3. Review the generated summary against the transcript. Model quality, response time, and memory use depend on your Mac and the model you choose.
 4. [Edit your summary prompt](/customize-summaries) and regenerate if you want a different structure.

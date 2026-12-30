@@ -1,6 +1,7 @@
 type ModelEntry = {
   id: string;
   isDownloaded?: boolean;
+  unsupported?: readonly string[];
 };
 
 type PreferredProviderModelOptions = {
@@ -19,14 +20,8 @@ export function getPreferredProviderModel(
   models: ModelEntry[],
   options?: PreferredProviderModelOptions,
 ) {
-  const equivalentModel = savedModel?.replace(
-    /^(soniqo|onnx)-parakeet-/,
-    "parakeet-",
-  );
-  const platformChoice = models.find(
-    (model) =>
-      model.id.replace(/^(soniqo|onnx)-parakeet-/, "parakeet-") ===
-      equivalentModel,
+  const platformChoice = models.find((model) =>
+    matchesSttModel(model.id, savedModel),
   );
   if (
     platformChoice &&
@@ -36,27 +31,33 @@ export function getPreferredProviderModel(
     return platformChoice.id;
   }
 
-  const selectableModels = models.filter((model) => model.isDownloaded ?? true);
-
-  if (
-    options?.keepUnavailableSavedModel &&
-    savedModel &&
-    models.some((model) => model.id === savedModel)
-  ) {
-    return savedModel;
-  }
-
-  if (savedModel && selectableModels.some((model) => model.id === savedModel)) {
-    return savedModel;
-  }
-
-  if (selectableModels.length > 0) {
-    return selectableModels[0].id;
-  }
+  const available = models.find(
+    (model) => model.isDownloaded !== false && !model.unsupported?.length,
+  );
+  if (available) return available.id;
 
   if (options?.allowSavedModelWithoutChoices) {
     return savedModel ?? "";
   }
 
   return "";
+}
+
+export function matchesSttModel(id: string, saved?: string | null) {
+  const parakeetPrefix = /^(soniqo|onnx)-parakeet-/;
+  return (
+    id === saved ||
+    id.replace(parakeetPrefix, "parakeet-") ===
+      saved?.replace(parakeetPrefix, "parakeet-")
+  );
+}
+
+export function unsupportedMeetingLanguages(
+  supported: readonly string[] | null | undefined,
+  languages: readonly string[],
+) {
+  if (!supported) return [];
+  return languages.filter(
+    (code) => !supported.includes(code.split(/[-_]/)[0].toLowerCase()),
+  );
 }

@@ -97,6 +97,8 @@ describe("getBatchProvider", () => {
   test.each([
     "whisper-large-v3",
     "QuantizedLargeTurbo",
+    "QuantizedMedium",
+    "QuantizedMediumEn",
     "QuantizedSmall",
     "QuantizedSmallEn",
     "QuantizedBase",

@@ -27,6 +27,10 @@ pub enum WhisperModel {
     QuantizedSmall,
     #[serde(rename = "QuantizedSmallEn")]
     QuantizedSmallEn,
+    #[serde(rename = "QuantizedMedium")]
+    QuantizedMedium,
+    #[serde(rename = "QuantizedMediumEn")]
+    QuantizedMediumEn,
     #[serde(rename = "QuantizedLargeTurbo")]
     QuantizedLargeTurbo,
 }
@@ -41,6 +45,8 @@ impl WhisperModel {
             WhisperModel::QuantizedBaseEn => "ggml-base.en-q8_0.bin",
             WhisperModel::QuantizedSmall => "ggml-small-q8_0.bin",
             WhisperModel::QuantizedSmallEn => "ggml-small.en-q8_0.bin",
+            WhisperModel::QuantizedMedium => "ggml-medium-q8_0.bin",
+            WhisperModel::QuantizedMediumEn => "ggml-medium.en-q8_0.bin",
             WhisperModel::QuantizedLargeTurbo => "ggml-large-v3-turbo-q8_0.bin",
         }
     }
@@ -54,45 +60,25 @@ impl WhisperModel {
             WhisperModel::QuantizedBaseEn => "Whisper Base (English)",
             WhisperModel::QuantizedSmall => "Whisper Small (Multilingual)",
             WhisperModel::QuantizedSmallEn => "Whisper Small (English)",
-            WhisperModel::QuantizedLargeTurbo => "Whisper Large Turbo (Multilingual)",
+            WhisperModel::QuantizedMedium => "Whisper Medium (Multilingual)",
+            WhisperModel::QuantizedMediumEn => "Whisper Medium (English)",
+            WhisperModel::QuantizedLargeTurbo => "Whisper Large V3 Turbo (Multilingual)",
         }
     }
 
-    pub fn model_url(&self) -> &str {
-        match self {
-            WhisperModel::LargeV3 => {
-                "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3.bin"
-            }
-            WhisperModel::QuantizedTiny => {
-                "https://hyprnote.s3.us-east-1.amazonaws.com/v0/ggerganov/whisper.cpp/main/ggml-tiny-q8_0.bin"
-            }
-            WhisperModel::QuantizedTinyEn => {
-                "https://hyprnote.s3.us-east-1.amazonaws.com/v0/ggerganov/whisper.cpp/main/ggml-tiny.en-q8_0.bin"
-            }
-            WhisperModel::QuantizedBase => {
-                "https://hyprnote.s3.us-east-1.amazonaws.com/v0/ggerganov/whisper.cpp/main/ggml-base-q8_0.bin"
-            }
-            WhisperModel::QuantizedBaseEn => {
-                "https://hyprnote.s3.us-east-1.amazonaws.com/v0/ggerganov/whisper.cpp/main/ggml-base.en-q8_0.bin"
-            }
-            WhisperModel::QuantizedSmall => {
-                "https://hyprnote.s3.us-east-1.amazonaws.com/v0/ggerganov/whisper.cpp/main/ggml-small-q8_0.bin"
-            }
-            WhisperModel::QuantizedSmallEn => {
-                "https://hyprnote.s3.us-east-1.amazonaws.com/v0/ggerganov/whisper.cpp/main/ggml-small.en-q8_0.bin"
-            }
-            WhisperModel::QuantizedLargeTurbo => {
-                "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q8_0.bin"
-            }
-        }
+    pub fn model_url(&self) -> String {
+        format!(
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/{}",
+            self.file_name()
+        )
     }
 
     pub fn description(&self) -> String {
-        let mb = self.model_size_bytes() / (1024 * 1024);
-        if mb >= 1024 {
-            format!("{:.1} GB", mb as f64 / 1024.0)
+        let mb = self.model_size_bytes() as f64 / 1_000_000.0;
+        if mb >= 1000.0 {
+            format!("{:.1} GB", mb / 1000.0)
         } else {
-            format!("{} MB", mb)
+            format!("{mb:.0} MB")
         }
     }
 
@@ -105,6 +91,8 @@ impl WhisperModel {
             WhisperModel::QuantizedBaseEn => 81781811,
             WhisperModel::QuantizedSmall => 264464607,
             WhisperModel::QuantizedSmallEn => 264477561,
+            WhisperModel::QuantizedMedium => 823369779,
+            WhisperModel::QuantizedMediumEn => 823382461,
             WhisperModel::QuantizedLargeTurbo => 874188075,
         }
     }
@@ -118,6 +106,8 @@ impl WhisperModel {
             WhisperModel::QuantizedBaseEn => 2554759952,
             WhisperModel::QuantizedSmall => 3764849512,
             WhisperModel::QuantizedSmallEn => 3958576310,
+            WhisperModel::QuantizedMedium => 1620623903,
+            WhisperModel::QuantizedMediumEn => 1968755764,
             WhisperModel::QuantizedLargeTurbo => 3055274469,
         }
     }
@@ -126,11 +116,13 @@ impl WhisperModel {
         match self {
             WhisperModel::QuantizedTinyEn
             | WhisperModel::QuantizedBaseEn
-            | WhisperModel::QuantizedSmallEn => vec![hypr_language::ISO639::En.into()],
+            | WhisperModel::QuantizedSmallEn
+            | WhisperModel::QuantizedMediumEn => vec![hypr_language::ISO639::En.into()],
             WhisperModel::LargeV3
             | WhisperModel::QuantizedTiny
             | WhisperModel::QuantizedBase
             | WhisperModel::QuantizedSmall
+            | WhisperModel::QuantizedMedium
             | WhisperModel::QuantizedLargeTurbo => hypr_language::whisper_multilingual(),
         }
     }

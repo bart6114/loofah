@@ -1,4 +1,8 @@
-import type { LocalModel } from "@hypr/plugin-local-stt";
+import type {
+  LocalModel,
+  SoniqoModel,
+  WhisperModel,
+} from "@hypr/plugin-local-stt";
 import {
   commands as listenerCommands,
   type TranscriptionMode,
@@ -12,21 +16,32 @@ type LiveTranscriptionConfig = {
 // Parakeet-EOU and English-only Whisper cannot decode other languages.
 const ENGLISH_LANGUAGE_CODES = new Set(["en"]);
 
+const liveSupport = {
+  "soniqo-parakeet-streaming": true,
+  "soniqo-parakeet-batch": false,
+  "onnx-parakeet-streaming": true,
+  "onnx-parakeet-batch": false,
+  "soniqo-nemotron-3.5-streaming": true,
+  "soniqo-cohere-transcribe-2-nano": false,
+  "soniqo-omnilingual": false,
+  "whisper-large-v3": true,
+  QuantizedTiny: true,
+  QuantizedTinyEn: true,
+  QuantizedBase: true,
+  QuantizedBaseEn: true,
+  QuantizedSmall: true,
+  QuantizedSmallEn: true,
+  QuantizedMedium: true,
+  QuantizedMediumEn: true,
+  QuantizedLargeTurbo: true,
+} satisfies Record<SoniqoModel | WhisperModel, boolean>;
+
 export function isSupportedLocalSttModel(
   model?: string | null,
-): model is LocalModel {
+): model is keyof typeof liveSupport {
   return (
     typeof model === "string" &&
-    (model === "soniqo-parakeet-streaming" ||
-      model === "soniqo-parakeet-batch" ||
-      model === "onnx-parakeet-streaming" ||
-      model === "onnx-parakeet-batch" ||
-      model === "soniqo-nemotron-3.5-streaming" ||
-      model === "soniqo-cohere-transcribe-2-nano" ||
-      model === "soniqo-omnilingual" ||
-      model === "whisper-large-v3" ||
-      /^Quantized(Tiny|Base|Small)(En)?$/.test(model) ||
-      model === "QuantizedLargeTurbo")
+    Object.prototype.hasOwnProperty.call(liveSupport, model)
   );
 }
 
@@ -53,14 +68,7 @@ export function isConfiguredSttModel(
 }
 
 export function isRealtimeLocalModel(model?: string | null) {
-  return (
-    model === "soniqo-parakeet-streaming" ||
-    model === "onnx-parakeet-streaming" ||
-    model === "soniqo-nemotron-3.5-streaming" ||
-    model === "whisper-large-v3" ||
-    /^Quantized(Tiny|Base|Small)(En)?$/.test(model ?? "") ||
-    model === "QuantizedLargeTurbo"
-  );
+  return isSupportedLocalSttModel(model) && liveSupport[model];
 }
 
 function baseLanguageCode(language: string) {

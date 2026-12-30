@@ -9,7 +9,11 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  config: { current_stt_provider: "", current_stt_model: "" },
+  config: {
+    current_stt_provider: "",
+    current_stt_model: "",
+    meeting_languages: ["en"],
+  },
   downloaded: false,
   downloading: false,
   downloads: [] as { model: string; progress: number }[],
@@ -50,7 +54,22 @@ vi.mock("@hypr/plugin-local-stt", () => ({
           key: "soniqo-parakeet-batch",
           display_name: "Parakeet",
           model_type: "soniqo",
-          size_bytes: 1024 * 1024 * 600,
+          size_bytes: 600_000_000,
+          supported_languages: ["en", "nl"],
+        },
+        {
+          key: "QuantizedMediumEn",
+          display_name: "Whisper Medium (English)",
+          model_type: "whispercpp",
+          size_bytes: 823382461,
+          supported_languages: ["en"],
+        },
+        {
+          key: "QuantizedMedium",
+          display_name: "Whisper Medium (Multilingual)",
+          model_type: "whispercpp",
+          size_bytes: 823369779,
+          supported_languages: ["en", "nl", "ko"],
         },
       ],
     }),
@@ -81,6 +100,7 @@ beforeEach(() => {
   Object.assign(mocks.config, {
     current_stt_provider: "",
     current_stt_model: "",
+    meeting_languages: ["en"],
   });
   mocks.downloaded = false;
   mocks.downloading = false;
@@ -138,4 +158,58 @@ it("shows readiness only after the model is downloaded", async () => {
   expect(
     screen.queryByRole("button", { name: /Download transcription model/ }),
   ).toBeNull();
+});
+
+it("checks languages before download and offers a compatible first model", async () => {
+  mocks.config.meeting_languages = ["ko-KR", "nl-BE"];
+  renderSettings();
+  await screen.findByRole("button", {
+    name: "Download transcription model · ~823 MB",
+  });
+  fireEvent.click(screen.getByText("Choose another model"));
+  const english = screen.getByRole("button", {
+    name: /Whisper Medium \(English\)/,
+  });
+  expect(english.textContent).toContain("can't transcribe Korean, Dutch");
+  expect(english.textContent).not.toContain("Live");
+  const multilingual = screen.getByRole("button", {
+    name: /Whisper Medium \(Multilingual\)/,
+  });
+  expect(multilingual.textContent).toContain("Live");
+  expect(mocks.setSelection).not.toHaveBeenCalled();
+  fireEvent.click(multilingual);
+  expect(mocks.startDownload).toHaveBeenCalledWith("QuantizedMedium");
+  expect(mocks.setSelection).toHaveBeenCalledWith({
+    current_stt_provider: "fmtr",
+    current_stt_model: "QuantizedMedium",
+  });
+});
+
+it("keeps a saved choice visible and switches downloaded models without starting a download", async () => {
+  mocks.downloaded = true;
+  Object.assign(mocks.config, {
+    current_stt_provider: "fmtr",
+    current_stt_model: "QuantizedMediumEn",
+    meeting_languages: ["nl-BE"],
+  });
+  renderSettings();
+  await screen.findByText("Model downloaded");
+  fireEvent.click(screen.getByText("Choose another model"));
+  expect(
+    screen.getByRole("button", {
+      name: /Whisper Medium \(English\)/,
+      pressed: true,
+    }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /Whisper Medium \(Multilingual\)/,
+      pressed: false,
+    }),
+  );
+  expect(mocks.startDownload).not.toHaveBeenCalled();
+  expect(mocks.setSelection).toHaveBeenCalledWith({
+    current_stt_provider: "fmtr",
+    current_stt_model: "QuantizedMedium",
+  });
 });

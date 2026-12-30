@@ -51,6 +51,9 @@ test("an explicit live choice still respects model and meeting language restrict
   for (const [model, languages, mode] of [
     ["soniqo-parakeet-streaming", ["en"], "live"],
     ["soniqo-parakeet-streaming", ["en", "nl"], "batch"],
+    ["QuantizedMedium", ["nl", "en"], "live"],
+    ["QuantizedMediumEn", ["en-GB"], "live"],
+    ["QuantizedMediumEn", ["nl"], "batch"],
     ["QuantizedSmallEn", ["en"], "live"],
     ["QuantizedSmallEn", ["en", "nl"], "batch"],
   ] as const) {
