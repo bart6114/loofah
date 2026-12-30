@@ -1423,6 +1423,7 @@ msgid "Records your voice for meetings and dictation"
 msgstr "Records your voice for meetings and dictation"
 
 #: src/main/about-storage.tsx
+#: src/settings/ai/shared/model-combobox.tsx
 msgid "Refresh"
 msgstr "Refresh"
 
@@ -1589,6 +1590,7 @@ msgid "Search timezone..."
 msgstr "Search timezone..."
 
 #: src/session/components/note-input/search/bar.tsx
+#: src/settings/ai/shared/model-combobox.tsx
 #: src/settings/general/searchable-select.tsx
 msgid "Search..."
 msgstr "Search..."
