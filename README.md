@@ -10,7 +10,7 @@
 
 **[Loofah](https://loofah.io) is a free, open-source meeting transcription app for Apple Silicon Macs running macOS 15 or later.** Record without a bot, transcribe on-device, and keep your notes as Markdown files.
 
-A native Windows 11 port for x64 and ARM64 is in preview. See the [Windows preview guide](docs/src/content/docs/windows-preview.mdx) for downloads, setup, and known limitations. Publisher signing is pending; in-app updates remain cryptographically verified.
+A native Windows 11 port for x64 and ARM64 is in preview. See the [Windows preview guide](docs/src/content/docs/windows-preview.mdx) for downloads, setup, and known limitations. Both Windows installers carry a publisher signature. Loofah also verifies in-app updates.
 
 I wanted a meeting notetaker that did a few things well: transcribe locally,
 keep my notes as ordinary Markdown files, and stay out of the way. I couldn't
