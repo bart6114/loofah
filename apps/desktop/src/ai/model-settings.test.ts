@@ -44,4 +44,13 @@ describe("deterministicGenerationSettings", () => {
       deterministicGenerationSettings(model("anthropic", "claude-opus-4-5")),
     ).toEqual({ temperature: 0 });
   });
+
+  it.each([
+    ["openai.responses", "gpt-6.3-astra"],
+    ["openrouter", "openai/gpt-6.2-sol"],
+    ["anthropic", "claude-sonnet-5-6"],
+    ["openrouter", "anthropic/claude-fable-5.2"],
+  ])("omits unsupported temperature for %s %s", (provider, id) => {
+    expect(deterministicGenerationSettings(model(provider, id))).toEqual({});
+  });
 });

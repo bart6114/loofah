@@ -34,7 +34,7 @@ describe("modelSupportsImageInput", () => {
     expect(
       modelSupportsImageInput(
         "cloudflare_workers_ai",
-        "@cf/moonshotai/kimi-k2.6",
+        "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
       ),
     ).toBe(true);
     expect(

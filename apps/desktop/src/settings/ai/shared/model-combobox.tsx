@@ -32,18 +32,13 @@ import {
 import { cn } from "@hypr/utils";
 
 import type { ListModelsResult, ModelIgnoreReason } from "./list-common";
-import { displayLlmModelId } from "./model-display";
+import { displayLlmModelId, matchesModelSearch } from "./model-display";
 
+import { CHATGPT_PROVIDER } from "~/ai/chatgpt-account";
 import { useModelMetadata } from "~/ai/hooks";
 
-const filterFunction = (value: string, search: string) => {
-  const v = value.toLocaleLowerCase();
-  const s = search.toLocaleLowerCase();
-  if (v.includes(s)) {
-    return 1;
-  }
-  return 0;
-};
+const filterFunction = (value: string, search: string) =>
+  matchesModelSearch(value, search) ? 1 : 0;
 
 const formatIgnoreReason = (reason: ModelIgnoreReason): string => {
   switch (reason) {
@@ -120,7 +115,10 @@ export function ModelCombobox({
       ),
     [options, trimmedQuery],
   );
-  const canSelectFreeform = trimmedQuery.length > 0 && !hasExactMatch;
+  const canSelectFreeform =
+    providerId !== CHATGPT_PROVIDER &&
+    trimmedQuery.length > 0 &&
+    !hasExactMatch;
   const hasIgnoredOptions = ignoredOptions.length > 0;
 
   const handleSelect = useCallback(
@@ -174,7 +172,10 @@ export function ModelCombobox({
       </PopoverTrigger>
       <PopoverContent
         variant="app"
-        style={{ width: "var(--radix-popover-trigger-width)" }}
+        style={{
+          width: "var(--radix-popover-trigger-width)",
+          maxWidth: "var(--radix-popover-content-available-width)",
+        }}
       >
         <AppFloatingPanel className="overflow-hidden">
           <Command
@@ -182,14 +183,13 @@ export function ModelCombobox({
             className="rounded-[inherit] border-0 bg-transparent"
           >
             <CommandInput
-              placeholder={t`Search or create new`}
+              placeholder={
+                providerId === CHATGPT_PROVIDER
+                  ? t`Search...`
+                  : t`Search or create new`
+              }
               value={query}
               onValueChange={(value: string) => setQuery(value)}
-              onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                }
-              }}
             />
             <CommandEmpty>
               <div className="text-muted-foreground px-2 py-1.5 text-sm">
@@ -304,18 +304,19 @@ export function ModelCombobox({
             </CommandList>
 
             <div className="text-muted-foreground flex items-center justify-between border-t px-2 py-1.5 text-xs">
-              <button
-                type="button"
-                onClick={toggleShowIgnored}
-                className="hover:text-foreground mr-1 flex items-center gap-1 text-xs transition-none"
-              >
-                {showIgnored ? (
-                  <EyeOff className="h-3 w-3" />
-                ) : (
-                  <Eye className="h-3 w-3" />
-                )}
-              </button>
-
+              {hasIgnoredOptions && (
+                <button
+                  type="button"
+                  onClick={toggleShowIgnored}
+                  className="hover:text-foreground mr-1 flex items-center gap-1 text-xs transition-none"
+                >
+                  {showIgnored ? (
+                    <EyeOff className="h-3 w-3" />
+                  ) : (
+                    <Eye className="h-3 w-3" />
+                  )}
+                </button>
+              )}
               {hasIgnoredOptions && (
                 <span>
                   {showIgnored
@@ -326,6 +327,7 @@ export function ModelCombobox({
 
               <button
                 type="button"
+                aria-label={t`Refresh`}
                 onClick={() => refetch()}
                 disabled={isFetching}
                 className="hover:text-foreground ml-auto flex items-center gap-1 text-xs transition-none disabled:opacity-50"

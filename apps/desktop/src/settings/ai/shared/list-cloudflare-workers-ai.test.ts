@@ -10,10 +10,12 @@ describe("createStaticCloudflareWorkersAIModelResult", () => {
     const result = createStaticCloudflareWorkersAIModelResult();
 
     expect(result.models).toEqual([...CLOUDFLARE_WORKERS_AI_MODELS]);
-    expect(result.models[0]).toBe("@cf/moonshotai/kimi-k2.6");
-    expect(result.metadata["@cf/moonshotai/kimi-k2.6"]).toEqual({
-      input_modalities: ["text", "image"],
-    });
+    expect(result.models[0]).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1214");
+    expect(result.metadata["@cf/deepseek-ai/deepseek-v4.1-flash-1214"]).toEqual(
+      {
+        input_modalities: ["text", "image"],
+      },
+    );
     expect(result.metadata["@cf/openai/gpt-oss-120b"]).toEqual({
       input_modalities: ["text"],
     });

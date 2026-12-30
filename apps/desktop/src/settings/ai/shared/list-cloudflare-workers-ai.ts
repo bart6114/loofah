@@ -2,20 +2,23 @@ import type { ListModelsResult, ModelMetadata } from "./list-common";
 import { DEFAULT_RESULT } from "./list-common";
 
 export const CLOUDFLARE_WORKERS_AI_MODELS = [
-  "@cf/moonshotai/kimi-k2.6",
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+  "@cf/qwen/qwen3.8-27b",
+  "@cf/thinkingmachines/inkling-2-small",
+  "@cf/zai-org/glm-5.3",
   "@cf/zai-org/glm-4.7-flash",
   "@cf/openai/gpt-oss-120b",
   "@cf/meta/llama-4-scout-17b-16e-instruct",
   "@cf/google/gemma-4-26b-a4b-it",
-  "@cf/nvidia/nemotron-3-120b-a12b",
   "@cf/openai/gpt-oss-20b",
-  "@cf/qwen/qwen3-30b-a3b-fp8",
   "@cf/mistralai/mistral-small-3.1-24b-instruct",
   "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
 ] as const;
 
 const VISION_MODELS = new Set<string>([
-  "@cf/moonshotai/kimi-k2.6",
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+  "@cf/qwen/qwen3.8-27b",
+  "@cf/thinkingmachines/inkling-2-small",
   "@cf/meta/llama-4-scout-17b-16e-instruct",
   "@cf/google/gemma-4-26b-a4b-it",
 ]);

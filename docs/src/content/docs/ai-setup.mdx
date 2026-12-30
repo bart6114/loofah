@@ -1,14 +1,14 @@
 ---
 title: "Local meeting transcription and AI summaries"
-description: "Set up on-device meeting transcription and optional AI summaries with Ollama, LM Studio, or your own hosted provider API key."
+description: "Set up on-device meeting transcription and optional AI summaries with a ChatGPT subscription, a local model, or a provider API key."
 ---
 
-Loofah transcribes meetings on your Mac. For AI meeting summaries, choose a local model through Ollama or LM Studio, or supply an API key for a hosted provider. Loofah does not charge for either workflow; hosted providers may charge for their API usage.
+Loofah transcribes meetings on your computer. For AI meeting summaries, choose a local model through Ollama or LM Studio, sign in with ChatGPT, or supply an API key for a hosted provider. Hosted providers may charge for usage.
 
 Loofah has two separate model settings:
 
-- **Transcription** turns audio into text on your Mac.
-- **Summaries** writes summaries and note titles. It can use a local model or a provider you configure with your own API key.
+- **Transcription** turns audio into text on your computer.
+- **Summaries** writes summaries and note titles. You choose the connection and model independently of transcription.
 
 Open **Settings → Transcription** or **Settings → Summaries** to change the active model.
 
@@ -30,20 +30,22 @@ Recordings that are transcribed after the fact, including imported files and mod
 
 Speaker detection runs on your Mac and is included with on-device transcription. Its small model downloads automatically the first time it is needed; the **Speaker detection** row in **Settings → Transcription** shows its status and offers a **Retry** if the download failed.
 
-## Intelligence
+## Summaries
 
-You do not need an Intelligence model to record, write notes, or transcribe. Configure one only if you want generated summaries and titles.
+You can record, write notes, and transcribe without a summary model. To choose one, open **Settings → Summaries** and select **Set up summaries** or **Change connection**.
 
-For a hosted provider, open **Configure Providers**, add the API key, then select one of that provider's models. The API key is stored in the macOS login Keychain.
+- **ChatGPT subscription** uses your account’s Codex allowance. Install [Codex CLI](https://developers.openai.com/codex/cli/), sign in with ChatGPT in Loofah, and choose a model. Update the CLI and restart Loofah if a newer model is missing. GPT-6.2 Sol and GPT-6.2 Astra require CLI 0.166.0 or later. GPT-6.3 Astra requires 0.177.0 or later. Access depends on your account.
+- **API key** lets you choose a hosted provider and enter its key. Available models depend on the provider and your access.
+- **Local AI app** connects to LM Studio or Ollama on your computer.
 
-You can also run summaries locally with LM Studio or Ollama.
+Choose **Use this connection** to save. To switch models on the same connection, open **Model** under **Current connection**. You can search by name or version, for example `Sol 6.2`.
 
 ## LM Studio
 
 1. Install [LM Studio](https://lmstudio.ai/download) and download a model.
 2. Start its local server on port `1234` and enable CORS.
-3. Open **Settings → Intelligence → Configure Providers → LM Studio**.
-4. Select the LM Studio model under **Model being used**.
+3. In summary setup, choose **Local AI app → LM Studio**.
+4. Select the LM Studio model and choose **Use this connection**.
 
 ## Ollama
 
@@ -55,20 +57,20 @@ You can also run summaries locally with LM Studio or Ollama.
    ollama pull llama3.2
    ```
 
-3. Open **Settings → Intelligence → Configure Providers → Ollama**.
-4. Select the Ollama model under **Model being used**.
+3. In summary setup, choose **Local AI app → Ollama**.
+4. Select the Ollama model and choose **Use this connection**.
 
 ## Check your first local summary
 
 1. Keep your local server running and confirm its model is selected under **Settings → Summaries**.
 2. [Record a short meeting](/quickstart) or [import a recording](/import-recordings) with enough conversation to summarize.
-3. Review the generated summary against the transcript. Model quality, response time, and memory use depend on your Mac and the model you choose.
+3. Review the generated summary against the transcript. Model quality, response time, and memory use depend on your computer and the model you choose.
 4. [Edit your summary prompt](/customize-summaries) and regenerate if you want a different structure.
 
-Downloading the speech model does not install a summary model. If you see a transcript but no summary, check Intelligence separately. For use without internet, follow the [offline preparation guide](/offline).
+Downloading the speech model does not install a summary model. If you see a transcript but no summary, check **Settings → Summaries** separately. For use without internet, follow the [offline preparation guide](/offline).
 
-## What leaves your Mac
+## What leaves your computer
 
-Recording and transcription stay local. A local Intelligence provider also keeps summary processing on your Mac. If you select a remote Intelligence provider, the app sends the prompt and meeting context needed for that request to that provider.
+Recording and transcription stay local. A local model also keeps summary processing on your computer. If you select ChatGPT or another hosted provider, the app sends the prompt and meeting context needed for that request to that provider.
 
 See [Data, privacy, and retention](/data-and-privacy) for more detail.

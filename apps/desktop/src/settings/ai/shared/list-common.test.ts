@@ -59,4 +59,21 @@ describe("sortModelsByRecency", () => {
       "google/gemini-3.5-flash",
     ]);
   });
+
+  test("ranks numeric versions within each current model family", () => {
+    const expected = [
+      "openai/gpt-6.10-sol",
+      "openai/gpt-6.3-astra",
+      "openai/gpt-6.2-sol",
+      "gpt-6.1-sol",
+      "anthropic/claude-sonnet-5.6",
+      "claude-opus-5-5",
+      "google/gemini-4-neon",
+      "mistralai/mistral-5-flash",
+      "mistralai/mistral-large-4-0",
+      "gpt-5.6-sol",
+      "gpt-5.5",
+    ];
+    expect(sortModelsByRecency([...expected].reverse())).toEqual(expected);
+  });
 });

@@ -44,4 +44,26 @@ describe("processOpenRouterModels", () => {
       },
     });
   });
+
+  test("keeps interactive text models and excludes batch and media-only endpoints", () => {
+    const result = processOpenRouterModels([
+      { id: "openai/gpt-6.3-astra" },
+      { id: "openai/gpt-6.3-astra:batch" },
+      { id: "google/gemma-4-31b-it" },
+      { id: "google/gemini-nano-banana-3" },
+      {
+        id: "example/generator",
+        architecture: { output_modalities: ["video"] },
+      },
+    ]);
+    expect(result.models).toEqual([
+      "openai/gpt-6.3-astra",
+      "google/gemma-4-31b-it",
+    ]);
+    expect(result.ignored.map(({ id }) => id)).toEqual([
+      "openai/gpt-6.3-astra:batch",
+      "google/gemini-nano-banana-3",
+      "example/generator",
+    ]);
+  });
 });

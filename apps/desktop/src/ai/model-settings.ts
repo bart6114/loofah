@@ -18,7 +18,6 @@ function usesDeprecatedTemperature(model: LanguageModel): boolean {
     return false;
   }
 
-  const provider = "provider" in model ? model.provider : "";
   const modelId = "modelId" in model ? model.modelId : "";
   const normalizedModelId = modelId.toLowerCase().replace(/\./g, "-");
   const modelName = normalizedModelId.includes("/")
@@ -26,8 +25,9 @@ function usesDeprecatedTemperature(model: LanguageModel): boolean {
     : normalizedModelId;
 
   return (
-    (provider.startsWith("anthropic") ||
-      normalizedModelId.startsWith("anthropic/")) &&
-    /^claude-(?:opus|sonnet|haiku)-4-8(?:$|-)/.test(modelName)
+    /^gpt-6(?:$|-)/.test(modelName) ||
+    /^claude-(?:opus|sonnet|haiku|fable|mythos)-(?:4-8|5)(?:$|-)/.test(
+      modelName,
+    )
   );
 }
