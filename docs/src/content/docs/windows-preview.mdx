@@ -14,13 +14,15 @@ Download the installer for your PC. Check **Settings → System → About → Sy
 
 Run the downloaded `-setup.exe`. Installation is for your Windows account and includes WebView2. No GitHub account is needed.
 
-:::caution[Unsigned preview]
-Publisher verification is pending. Windows may show **Unknown publisher** or a SmartScreen warning. Only continue if you downloaded Loofah from the links above and trust the source. Smart App Control or your organization's policy may block installation entirely; contact your administrator or wait for a signed release. Do not disable security protection to install the preview.
+Both installers carry a publisher signature. To check it, right-click the downloaded file, choose **Properties → Digital Signatures**, select the signature, then open **Details**. Windows should report that the digital signature is valid.
+
+:::caution[If Windows blocks installation]
+SmartScreen can warn about a new download even when it is signed. If the signature is missing or invalid, stop and download a fresh copy from the links above. If your organization blocks installation, contact your administrator. Keep Windows security protections enabled.
 :::
 
 This is a public preview for user testing. Physical-device coverage, GPU acceleration, long recordings, Bluetooth changes, sleep recovery, mixed-DPI displays, and synced/UNC vaults are still being tested. An ARM virtual-machine test previously produced an empty Whisper transcript; try Parakeet and report your model and hardware if this happens.
 
-Loofah checks for updates in the app. Updates are cryptographically verified even while Windows publisher signing is pending. Future publisher-signed releases will use the same app and vault. Checksums are available beside each installer on the [release page](https://github.com/bart6114/loofah/releases/tag/updater).
+Loofah checks for updates and verifies each update before installing it. Checksums are available beside each installer on the [release page](https://github.com/bart6114/loofah/releases/tag/updater).
 
 The public preview installs as **Loofah**. CI staging builds remain separate, with their own settings, default vault, and `loof-staging` CLI. Back up an existing vault before trying preview software; Windows and macOS share the same vault format.
 
@@ -41,7 +43,11 @@ Download speech models in **Settings → Transcription** before going offline:
 
 Windows runs Parakeet and speaker detection locally on the CPU. Nemotron 3.5 and Omnilingual use Apple-specific runtimes and are unavailable in the Windows preview. Model files are checked against pinned checksums. Existing macOS model selections resolve to the corresponding Windows model when opening a shared vault; the app does not rewrite those selections merely because the platform changed.
 
-AI summaries can use the same local or API-key providers as on macOS. API providers require a network connection.
+## AI summaries
+
+Choose a local AI app, an API key, or **ChatGPT subscription** in **Settings → Summaries**. API and ChatGPT providers require a network connection.
+
+For ChatGPT, install [Codex CLI](https://developers.openai.com/codex/cli/) 0.153.4 or later and restart Loofah. Run `codex --version` in a new terminal to check your installation. Loofah uses a separate sign-in for summaries. If it reports a Codex setting it cannot verify, include the setting name and your Loofah and Codex versions in your issue report. Keep your configuration files and sign-in links private.
 
 ## CLI and MCP
 

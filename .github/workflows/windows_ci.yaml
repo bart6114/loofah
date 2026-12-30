@@ -93,6 +93,29 @@ jobs:
         run: cargo check --locked -p desktop -p loof-cli
       - if: matrix.task != 'bundle' && !inputs.bundle-only
         run: cargo test --locked --no-fail-fast -p desktop -p loof-cli -p vault-read -p vault-write -p storage -p fs-sync-core -p tauri-plugin-notify -p audio-actual -p listener-core -p listener2-core -p transcription-core -p device-monitor -p detect -p notification -p transcribe-onnx -p transcribe-soniqo -p local-model -p local-stt-core -p whisper-local -p transcribe-whisper-local -p tauri-plugin-local-stt -p tauri-plugin-windows -p tauri-plugin-transcription
+      - name: Check isolated ChatGPT sign-in with native Codex
+        if: matrix.task != 'bundle' && !inputs.bundle-only
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          if ($env:TARGET -eq 'aarch64-pc-windows-msvc') {
+            $arch = 'arm64'
+            $expected = 'Xgm/yL/aXoyP3AGMPKCGf7n0MK6svAjEr9KZCjodbGnhESTLEpxgw13Qotc4swycbqmRVLOTMvArq/jrVOFbcw=='
+          } else {
+            $arch = 'x64'
+            $expected = 'd2lvL89PG2IqUOoF66EeGOUP9swhXcXDrjcEUqf0oEwa6jUWbGGpi6pnZWugr4UsqsHNcPgMlA5JnHINRH6g0Q=='
+          }
+          $dir = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/codex-test"
+          $archive = Join-Path $dir 'codex.tgz'
+          Invoke-WebRequest "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-win32-$arch.tgz" -OutFile $archive
+          $digest = (Get-FileHash $archive -Algorithm SHA512).Hash
+          if ($digest -ne [Convert]::ToHexString([Convert]::FromBase64String($expected))) { throw 'Codex checksum mismatch' }
+          tar -xf $archive -C $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $bin = Join-Path $dir "package/vendor/$env:TARGET/bin"
+          if (!(Test-Path "$bin/codex.exe")) { throw 'Missing native Codex CLI' }
+          $env:PATH = "$bin;$env:PATH"
+          cargo test --locked -p desktop --lib chatgpt::tests::installed_cli_initializes_and_starts_login_with_isolated_summary_configuration -- --ignored --exact
       - name: Diagnose native runtime dependencies
         if: failure() && matrix.task != 'bundle'
         run: |

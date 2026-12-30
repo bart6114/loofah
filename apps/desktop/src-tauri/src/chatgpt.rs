@@ -292,12 +292,16 @@ impl ChatgptState {
         let binary = installed_codex().await?;
         check_codex_version(&binary).await?;
         let catalog = if cfg!(debug_assertions) {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/codex/models.json")
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("resources")
+                .join("codex")
+                .join("models.json")
         } else {
             app.path()
                 .resource_dir()
                 .map_err(|_| runtime_error())?
-                .join("codex/models.json")
+                .join("codex")
+                .join("models.json")
         };
         if !catalog.is_file() {
             return Err(failure(
@@ -345,6 +349,48 @@ struct Client {
     alive: Arc<AtomicBool>,
     cwd: PathBuf,
     allowed_models: Vec<String>,
+}
+
+#[cfg(windows)]
+fn windows_catalog_path(path: &std::path::Path) -> Option<PathBuf> {
+    use std::path::{Component, Prefix};
+
+    // Tauri returns a verbatim path, but Codex reports ordinary drive and UNC paths.
+    let mut parts = path.components();
+    let Component::Prefix(prefix) = parts.next()? else {
+        return None;
+    };
+    let mut result = match prefix.kind() {
+        Prefix::VerbatimDisk(drive) => PathBuf::from(format!(r"{}:\", char::from(drive))),
+        Prefix::VerbatimUNC(server, share) => PathBuf::from(r"\\").join(server).join(share),
+        Prefix::Disk(_) | Prefix::UNC(_, _) => PathBuf::from(prefix.as_os_str()),
+        _ => return None,
+    };
+    if parts.next()? != Component::RootDir {
+        return None;
+    }
+    result.push(r"\");
+    for part in parts {
+        result.push(part.as_os_str());
+    }
+    Some(result)
+}
+
+#[cfg(windows)]
+fn verified_catalog_path(catalog: &std::path::Path) -> Result<PathBuf, ChatgptError> {
+    let invalid = || {
+        failure(
+            "configuration",
+            "Loofah couldn't verify the ChatGPT model file on Windows. Reinstall Loofah and try again.",
+        )
+    };
+    let original = catalog.canonicalize().map_err(|_| invalid())?;
+    let path = windows_catalog_path(&original).ok_or_else(invalid)?;
+    // Removing a verbatim prefix can change which file Windows opens.
+    if path.canonicalize().map_err(|_| invalid())? != original {
+        return Err(invalid());
+    }
+    Ok(path)
 }
 
 fn runtime_config(catalog: &std::path::Path) -> Vec<(String, Value)> {
@@ -409,12 +455,28 @@ fn runtime_config(catalog: &std::path::Path) -> Vec<(String, Value)> {
     config
 }
 
+fn mismatched_setting(catalog: &std::path::Path, effective: &Value) -> Option<String> {
+    // Codex merges maps, so an empty override alone cannot remove inherited MCP servers.
+    for (key, expected) in runtime_config(catalog) {
+        if key.starts_with("tools.") {
+            continue;
+        }
+        let pointer = format!("/config/{}", key.replace('.', "/"));
+        if effective.pointer(&pointer) != Some(&expected) {
+            return Some(key);
+        }
+    }
+    None
+}
+
 impl Client {
     async fn start(
         binary: PathBuf,
         catalog: PathBuf,
         home: PathBuf,
     ) -> Result<Arc<Self>, ChatgptError> {
+        #[cfg(windows)]
+        let catalog = verified_catalog_path(&catalog)?;
         let catalog_value: Value =
             serde_json::from_slice(&std::fs::read(&catalog).map_err(|_| runtime_error())?)
                 .map_err(|_| runtime_error())?;
@@ -487,19 +549,15 @@ impl Client {
         let effective = client
             .request("config/read", json!({"includeLayers":false}))
             .await?;
-        // Codex merges maps, so an empty override alone cannot remove inherited MCP servers.
-        for (key, expected) in runtime_config(&catalog) {
-            if key.starts_with("tools.") {
-                continue;
-            }
-            let pointer = format!("/config/{}", key.replace('.', "/"));
-            if effective.pointer(&pointer) != Some(&expected) {
-                client.stop();
-                return Err(failure(
-                    "configuration",
-                    "Your device configuration prevents isolated ChatGPT summaries.",
-                ));
-            }
+        if let Some(key) = mismatched_setting(&catalog, &effective) {
+            client.stop();
+            tracing::warn!(setting = %key, "chatgpt_isolation_mismatch");
+            return Err(failure(
+                "configuration",
+                &format!(
+                    "Loofah couldn't verify the Codex setting '{key}' for isolated ChatGPT summaries. Update Loofah and Codex CLI, then try again. If this persists, report the setting name and both versions."
+                ),
+            ));
         }
         Ok(client)
     }
@@ -950,6 +1008,70 @@ async fn run_generation(
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn catalog_paths_match_codex_drive_and_unc_spelling() {
+        for (resource, expected) in [
+            (
+                r"C:\Program Files\Loofah",
+                r"C:\Program Files\Loofah\codex\models.json",
+            ),
+            (
+                r"\\?\C:\Users\Zoë Example\Loofah",
+                r"C:\Users\Zoë Example\Loofah\codex\models.json",
+            ),
+            (
+                r"\\?\UNC\server\share\Loofah",
+                r"\\server\share\Loofah\codex\models.json",
+            ),
+            (
+                r"\\server\share\Loofah",
+                r"\\server\share\Loofah\codex\models.json",
+            ),
+        ] {
+            let path = PathBuf::from(resource).join("codex/models.json");
+            assert_eq!(json!(windows_catalog_path(&path).unwrap()), json!(expected));
+        }
+        for unsupported in [
+            r"relative\models.json",
+            r"C:models.json",
+            r"\\.\PhysicalDrive0",
+        ] {
+            assert!(windows_catalog_path(std::path::Path::new(unsupported)).is_none());
+        }
+    }
+
+    #[test]
+    fn isolation_rejects_replaced_catalog_inherited_servers_and_missing_flags() {
+        let catalog = std::path::Path::new("models.json");
+        let mut response = json!({"config": {}});
+        for (key, value) in runtime_config(catalog) {
+            let mut field = &mut response["config"];
+            for part in key.split('.') {
+                field = &mut field[part];
+            }
+            *field = value;
+        }
+        assert_eq!(mismatched_setting(catalog, &response), None);
+        for (key, value) in [
+            ("model_catalog_json", json!("other/models.json")),
+            ("mcp_servers", json!({"extra":{"command":"fixture"}})),
+            ("web_search", json!("live")),
+        ] {
+            let mut changed = response.clone();
+            changed["config"][key] = value;
+            assert_eq!(mismatched_setting(catalog, &changed).as_deref(), Some(key));
+        }
+        response["config"]["features"]
+            .as_object_mut()
+            .unwrap()
+            .remove("shell_tool");
+        assert_eq!(
+            mismatched_setting(catalog, &response).as_deref(),
+            Some("features.shell_tool")
+        );
+    }
+
     #[test]
     fn summary_runtime_disables_browsing_without_the_rejected_browser_alias() {
         let config: HashMap<_, _> = runtime_config(std::path::Path::new("models.json"))
@@ -1093,7 +1215,14 @@ mod tests {
         let binary = installed_codex().await.unwrap();
         check_codex_version(&binary).await.unwrap();
         let home = tempfile::tempdir().unwrap();
-        let catalog = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/codex/models.json");
+        let catalog = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join("codex")
+            .join("models.json");
+        let resources = home.path().join("Loofah Test").join("codex");
+        std::fs::create_dir_all(&resources).unwrap();
+        std::fs::copy(catalog, resources.join("models.json")).unwrap();
+        let catalog = resources.canonicalize().unwrap().join("models.json");
         let client = Client::start(binary, catalog, home.path().to_path_buf())
             .await
             .unwrap();
