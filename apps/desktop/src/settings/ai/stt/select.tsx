@@ -654,7 +654,7 @@ function ModelModeBadge({ mode }: { mode?: ModelEntry["mode"] }) {
           className={cn([
             "shrink-0 cursor-help rounded-md px-1.5 py-0.5 text-[11px] font-medium",
             isRealtime
-              ? "bg-recording/10 text-recording"
+              ? "bg-recording/10 text-red-800 dark:text-red-300"
               : "bg-muted text-muted-foreground",
           ])}
         >

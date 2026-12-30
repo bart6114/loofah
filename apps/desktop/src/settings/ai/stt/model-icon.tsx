@@ -37,7 +37,7 @@ export function getLocalModelIcon(model: string): ModelIconSpec | null {
       title: "OpenAI Whisper",
       className: "border-border bg-card text-muted-foreground",
       imageSrc: `${MODEL_ICON_ASSET_BASE}/openai-logo.svg`,
-      imageClassName: "size-4 object-contain",
+      imageClassName: "size-4 object-contain dark:invert",
     };
   }
 
