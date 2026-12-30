@@ -380,7 +380,7 @@ fn runtime_config(catalog: &std::path::Path) -> Vec<(String, Value)> {
         "code_mode",
         "code_mode_only",
         "code_mode_host",
-        "browser",
+        "in_app_browser",
         "browser_use",
         "computer_use",
         "image_generation",
@@ -949,6 +949,16 @@ async fn run_generation(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn summary_runtime_disables_browsing_without_the_rejected_browser_alias() {
+        let config: HashMap<_, _> = runtime_config(std::path::Path::new("models.json"))
+            .into_iter()
+            .collect();
+        assert_eq!(config["features.in_app_browser"], false);
+        assert_eq!(config["features.browser_use"], false);
+        assert!(!config.contains_key("features.browser"));
+    }
 
     #[test]
     #[cfg(unix)]
