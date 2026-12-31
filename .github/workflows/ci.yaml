@@ -14,49 +14,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  fmt:
+  previous:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.pr.outputs.run }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-      - uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - uses: ./.github/actions/rust_install
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/dprint/cache/plugins
-          key: dprint-${{ hashFiles('dprint.json') }}
-      - name: Check formatting
+      - id: pr
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            git diff --name-only --diff-filter=ACMR -z "$BASE_SHA" "$HEAD_SHA" | xargs -0 --no-run-if-empty pnpm exec dprint check --allow-no-files
-          else
-            pnpm fmt:check
-          fi
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: python3 .github/scripts/verified_pr.py
 
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm exec oxlint --quiet --format=github apps/desktop/src/
+  checks:
+    needs: previous
+    if: ${{ !cancelled() && !needs.previous.outputs.run }}
+    uses: ./.github/workflows/lightweight.yaml
