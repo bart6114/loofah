@@ -13,11 +13,16 @@ on:
         default: staging
       cache-namespace:
         description: New name for a cold benchmark; reuse the same name for a warm run
-        default: release-v2
+        default: release-v3
       require-native-cache:
-        description: Require both native build variants to be restored before a warm benchmark
+        description: Require verified Soniqo outputs before a warm benchmark
         type: boolean
         default: false
+      scenario:
+        description: Apply a controlled change in an isolated benchmark checkout
+        type: choice
+        options: [unchanged, frontend, rust, native, image]
+        default: unchanged
       legacy-layout:
         description: Benchmark separate target directories and dependency-only caching
         type: boolean
@@ -27,8 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.cache-namespace || 'release-v2' }}-${{ inputs.legacy-layout || false }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ inputs.scenario }}-${{ github.ref }}-${{ inputs.cache-namespace || 'release-v3' }}-${{ inputs.legacy-layout || false }}
+  cancel-in-progress: false
 
 jobs:
   macos:
@@ -48,12 +53,34 @@ jobs:
           path: .release-ci
           sparse-checkout: .github
           persist-credentials: false
+      - name: Limit main cache writers to main history
+        if: github.ref == 'refs/heads/main' && inputs.ref != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source="$(git rev-parse HEAD)"
+          base="$(gh api "repos/$GITHUB_REPOSITORY/compare/$source...$GITHUB_SHA" --jq .merge_base_commit.sha)"
+          test "$base" = "$source"
+      - name: Apply benchmark input
+        if: inputs.scenario != 'unchanged'
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          NAMESPACE: ${{ inputs.cache-namespace }}
+        run: |
+          [[ "$NAMESPACE" == bench-* ]]
+          case "$SCENARIO" in
+            frontend) echo ':root { --loofah-build-probe: 1; }' >> apps/desktop/src/styles/globals.css ;;
+            rust) echo 'const _: () = ();' >> apps/desktop/src-tauri/src/main.rs ;;
+            native) echo 'private let loofahBuildProbe = 1' >> crates/transcribe-soniqo/swift-lib/src/lib.swift ;;
+            image) echo "ImageVersion=$ImageVersion-simulated" >> "$GITHUB_ENV" ;;
+            *) exit 1 ;;
+          esac
       - uses: ./.github/actions/pnpm_install
       - run: pnpm -F ui build
       - uses: ./.release-ci/.github/actions/macos_release_setup
         id: release-setup
         with:
-          cache-namespace: ${{ inputs.cache-namespace || 'release-v2' }}
+          cache-namespace: ${{ inputs.cache-namespace || 'release-v3' }}
           legacy-layout: ${{ inputs.legacy-layout || false }}
       # Keep this at workflow scope: nested composite post actions lose their inputs.
       # https://github.com/actions/runner/issues/2009
@@ -62,12 +89,18 @@ jobs:
           shared-key: ${{ steps.release-setup.outputs.shared-key }}
           cache-workspace-crates: ${{ steps.release-setup.outputs.cache-workspace-crates }}
           workspaces: ${{ steps.release-setup.outputs.workspaces }}
-      - env:
+      - name: Restore verified Soniqo products
+        if: steps.release-setup.outputs.native-key != ''
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.LOOFAH_SONIQO_NATIVE_DIR }}
+          key: soniqo-v1-${{ steps.release-setup.outputs.shared-key }}-${{ steps.release-setup.outputs.native-key }}
+      - name: Check restored build inputs
+        env:
           REQUIRE_NATIVE_CACHE: ${{ inputs.require-native-cache || false }}
         run: |
-          required=0
-          if [ "$REQUIRE_NATIVE_CACHE" = true ]; then required=2; fi
-          python3 .release-ci/.github/scripts/native_cache_inventory.py restored --require-units "$required"
+          python3 .release-ci/.github/scripts/macos_cache.py restored
+          python3 .release-ci/.github/scripts/native_cache_inventory.py restored
       - id: flavor
         env:
           FLAVOR: ${{ inputs.flavor || 'staging' }}
@@ -101,7 +134,13 @@ jobs:
           features=()
           if [ -n "$FEATURE" ]; then features=(--features "$FEATURE"); fi
           python3 .release-ci/.github/scripts/measure_build.py desktop -- pnpm -F desktop tauri build --ci --no-bundle --config "$CONFIG" "${features[@]}" -- --timings
-      - run: python3 .release-ci/.github/scripts/native_cache_inventory.py built
+      - name: Verify native products before bundling
+        run: |
+          python3 .release-ci/.github/scripts/native_cache_inventory.py built
+          python3 .release-ci/.github/scripts/macos_cache.py built
+          if [[ -f "$RUNNER_TEMP/build-metrics/native.tsv" ]]; then
+            cat "$RUNNER_TEMP/build-metrics/native.tsv"
+          fi
       - run: |
           features=()
           if [ -n "$FEATURE" ]; then features=(--features "$FEATURE"); fi
